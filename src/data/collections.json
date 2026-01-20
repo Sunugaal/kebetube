@@ -1,0 +1,50 @@
+[
+  {
+    "id": "c1",
+    "title": "Weekend Vibes: Mbalax Essentials",
+    "description": "The perfect playlist to get your weekend started, featuring the biggest hits from the legends and the new wave.",
+    "thumbnailUrl": "https://picsum.photos/seed/c1/640/360",
+    "videoIds": ["v1", "v3", "v5"],
+    "curatorName": "Kebetube Editors"
+  },
+  {
+    "id": "c2",
+    "title": "Laugh Out Loud: Senegalese Comedy",
+    "description": "Sketch shows, stand-up, and satirical commentary that captures the humor of daily life.",
+    "thumbnailUrl": "https://picsum.photos/seed/c2/640/360",
+    "videoIds": ["v2", "v6", "v12"],
+    "curatorName": "Comedy Central Galsen"
+  },
+  {
+    "id": "c3",
+    "title": "Explore Senegal: Culture & History",
+    "description": "Deep dives into the history, traditions, and places that define the nation.",
+    "thumbnailUrl": "https://picsum.photos/seed/c3/640/360",
+    "videoIds": ["v9", "v10", "v4"],
+    "curatorName": "History Buffs"
+  },
+  {
+    "id": "c4",
+    "title": "Dakar Fashion Week Highlights",
+    "description": "Runway moments, designer interviews, and street style from the capital of fashion.",
+    "thumbnailUrl": "https://picsum.photos/seed/c4/640/360",
+    "videoIds": ["v8", "v3", "v1"],
+    "curatorName": "Style Radar"
+  },
+  {
+    "id": "c5",
+    "title": "Laamb: The Arena Chronicles",
+    "description": "Greatest matches, training montages, and analysis of Senegalese wrestling.",
+    "thumbnailUrl": "https://picsum.photos/seed/c5/640/360",
+    "videoIds": ["v7", "v5", "v6"],
+    "curatorName": "Lamb Action"
+  },
+  {
+    "id": "c6",
+    "title": "Tech & Innovation Watch",
+    "description": "Stories of startups, digital transformation, and the future of tech in Senegal.",
+    "thumbnailUrl": "https://picsum.photos/seed/c6/640/360",
+    "videoIds": ["v11", "v12", "v2"],
+    "curatorName": "Tech Insider"
+  }
+]
