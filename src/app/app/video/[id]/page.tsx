@@ -2,113 +2,105 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import ReactionCard from '@/components/ReactionCard';
+import ContextCard from '@/components/ContextCard';
 import ContextBadge from '@/components/ContextBadge';
+import RelativeTime from '@/components/RelativeTime';
+import PlatformBadge from '@/components/PlatformBadge';
+import ShareButtons from '@/components/ShareButtons';
 import VideoPlayer from '@/components/VideoPlayer';
-import { getVideo, getVideos, getVideosByIds } from '@/lib/data';
+import { getRelatedVideos, getTrendsBySlugs, getVideo, getVideos } from '@/lib/data';
+import { CATEGORY_LABELS, PLATFORM_LABELS } from '@/lib/format';
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
 export async function generateStaticParams() {
-  const videos = await getVideos();
-  return videos.map((v) => ({ id: v.id }));
+  return (await getVideos()).map((v) => ({ id: v.id }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params;
-  const video = await getVideo(id);
-  return video ? { title: `${video.title} | Kebetube`, description: video.contextBullets[0] } : {};
+  const video = await getVideo((await params).id);
+  if (!video) return {};
+  const [trend] = await getTrendsBySlugs(video.trendSlugs);
+  const description = trend?.summary ?? `${video.creatorName} sur ${PLATFORM_LABELS[video.platform]}`;
+  return {
+    title: `${video.title} | Kebetube`,
+    description,
+    openGraph: { siteName: 'Kebetube', locale: 'fr_SN', title: video.title, description, type: 'video.other' },
+    twitter: { card: 'summary_large_image', title: video.title, description },
+  };
 }
 
-export default async function VideoDetail({ params }: PageProps) {
+export default async function VideoPage({ params }: PageProps) {
   const { id } = await params;
   const video = await getVideo(id);
+  if (!video) notFound();
 
-  if (!video) {
-    notFound();
-  }
-
-  const relatedVideos = await getVideosByIds(video.relatedIds);
+  const [trends, related] = await Promise.all([getTrendsBySlugs(video.trendSlugs), getRelatedVideos(video)]);
+  const hashtags = [...new Set(trends.flatMap((t) => t.hashtags))];
 
   return (
-    <div className="max-w-md mx-auto bg-white min-h-[calc(100vh-8rem)]">
-      <VideoPlayer title={video.title} thumbnailUrl={video.thumbnailUrl} embedId={video.embedId} />
+    <div className="mx-auto min-h-[calc(100vh-8rem)] max-w-md bg-white">
+      <VideoPlayer platform={video.platform} title={video.title} thumbnailUrl={video.thumbnailUrl} sourceId={video.sourceId} />
 
       <div className="p-4">
-        <div className="flex items-center space-x-2 mb-2">
-            <ContextBadge label={video.contextLabel} />
-            <span className="text-xs text-gray-500">• {video.views} views</span>
+        <div className="mb-2 flex items-center gap-2">
+          <ContextBadge label={CATEGORY_LABELS[video.category]} />
+          <PlatformBadge platform={video.platform} />
+          <span className="text-xs text-gray-500"><RelativeTime iso={video.addedAt} prefix="ajoutée " /></span>
+        </div>
+        <h1 className="mb-1 text-xl font-bold leading-tight text-gray-900">{video.title}</h1>
+        <p className="mb-4 text-sm text-gray-600">
+          {video.creatorUrl ? (
+            <a href={video.creatorUrl} target="_blank" rel="noopener noreferrer" className="hover:underline">
+              {video.creatorName}
+            </a>
+          ) : (
+            video.creatorName
+          )}
+          {video.url && (
+            <>
+              {' · '}
+              <a href={video.url} target="_blank" rel="noopener noreferrer" className="text-red-600 hover:underline">
+                Voir sur {PLATFORM_LABELS[video.platform]}
+              </a>
+            </>
+          )}
+        </p>
+
+        <div className="mb-6">
+          <ShareButtons path={`/app/video/${video.id}`} title={video.title} hashtags={hashtags} />
         </div>
 
-        <h1 className="text-xl font-bold text-gray-900 leading-tight mb-2">
-            {video.title}
-        </h1>
+        {video.note && <p className="mb-4 text-sm text-gray-700">{video.note}</p>}
 
-        <div className="flex items-center justify-between mb-6 pb-6 border-b border-gray-100">
-            <div className="flex items-center space-x-2">
-                <div className="w-10 h-10 rounded-full bg-gray-200"></div>
-                <div>
-                    <div className="font-bold text-sm">{video.creatorName}</div>
-                    <div className="text-xs text-gray-500">{video.publishedAt}</div>
-                </div>
-            </div>
-            <span className="text-xs text-gray-500">{video.platform}</span>
-        </div>
+        {trends.map((trend) => (
+          <div key={trend.slug}>
+            <Link href={`/app/tendances/${trend.slug}`} className="mb-2 block text-sm font-bold text-red-600 hover:underline">
+              Tendance : {trend.title} →
+            </Link>
+            <ContextCard points={trend.context} hashtags={trend.hashtags} />
+          </div>
+        ))}
 
-        {/* Cultural Context Card */}
-        <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 mb-6">
-            <div className="flex items-center space-x-2 mb-3">
-                <svg className="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <h3 className="font-bold text-amber-900">Cultural Context</h3>
-            </div>
-            <ul className="space-y-2">
-                {video.contextBullets.map((bullet, idx) => (
-                    <li key={idx} className="flex items-start space-x-2 text-sm text-amber-900/80">
-                        <span className="mt-1.5 w-1.5 h-1.5 bg-amber-400 rounded-full flex-shrink-0"></span>
-                        <span>{bullet}</span>
-                    </li>
-                ))}
-            </ul>
-        </div>
-
-        {/* Reactions */}
-        <div className="mb-8">
-            <h3 className="font-bold text-gray-900 mb-3 flex items-center">
-                <span>Reactions</span>
-                <span className="ml-2 bg-gray-100 text-gray-600 text-xs px-2 py-0.5 rounded-full">Top</span>
-            </h3>
-            <div className="space-y-2">
-                {video.reactions.map((reaction, idx) => (
-                    <ReactionCard key={idx} text={reaction} />
-                ))}
-            </div>
-        </div>
-
-        {/* Related */}
-        <div>
-            <h3 className="font-bold text-gray-900 mb-3">Watch Next</h3>
+        {related.length > 0 && (
+          <section>
+            <h2 className="mb-3 font-bold text-gray-900">À voir aussi</h2>
             <div className="grid grid-cols-2 gap-3">
-                {relatedVideos.map((related) => (
-                    <Link key={related.id} href={`/app/video/${related.id}`} className="block">
-                        <div className="aspect-video bg-gray-100 rounded-lg overflow-hidden relative mb-2">
-                            <Image
-                                src={related.thumbnailUrl}
-                                alt={related.title}
-                                fill
-                                sizes="(max-width: 448px) 50vw, 220px"
-                                className="object-cover"
-                            />
-                        </div>
-                        <div className="text-xs font-bold line-clamp-2">{related.title}</div>
-                        <div className="text-[10px] text-gray-500">{related.creatorName}</div>
-                    </Link>
-                ))}
+              {related.map((r) => (
+                <Link key={r.id} href={`/app/video/${r.id}`} className="block">
+                  <div className="relative mb-2 aspect-video overflow-hidden rounded-lg bg-gray-100">
+                    <Image src={r.thumbnailUrl} alt="" fill sizes="(max-width: 448px) 50vw, 220px" className="object-cover" />
+                    <PlatformBadge platform={r.platform} className="absolute bottom-1 left-1" />
+                  </div>
+                  <div className="line-clamp-2 text-xs font-bold">{r.title}</div>
+                  <div className="text-[11px] text-gray-500">{r.creatorName}</div>
+                </Link>
+              ))}
             </div>
-        </div>
+          </section>
+        )}
       </div>
     </div>
   );

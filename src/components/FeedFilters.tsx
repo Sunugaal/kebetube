@@ -11,13 +11,13 @@ interface FeedFiltersProps {
 
 export default function FeedFilters({ videos, categories }: FeedFiltersProps) {
   const [active, setActive] = useState<Category | 'all'>('all');
-  const filters = [{ id: 'all' as const, label: 'All' }, ...categories];
+  const filters = [{ id: 'all' as const, label: 'Tout' }, ...categories];
   const visible = active === 'all' ? videos : videos.filter((v) => v.category === active);
 
   return (
     <>
       <div className="no-scrollbar sticky top-14 z-30 overflow-x-auto border-b border-gray-100 bg-white/95 py-3 pl-4 backdrop-blur">
-        <div className="flex min-w-max space-x-2 pr-4" role="tablist" aria-label="Filter by category">
+        <div className="flex min-w-max space-x-2 pr-4" role="tablist" aria-label="Filtrer par catégorie">
           {filters.map((filter) => (
             <button
               key={filter.id}
@@ -34,12 +34,11 @@ export default function FeedFilters({ videos, categories }: FeedFiltersProps) {
           ))}
         </div>
       </div>
-
       <div className="p-4">
         {visible.length > 0 ? (
           visible.map((video) => <VideoCard key={video.id} video={video} />)
         ) : (
-          <p className="py-12 text-center text-sm text-gray-500">No videos in this category yet.</p>
+          <p className="py-12 text-center text-sm text-gray-500">Pas encore de vidéo dans cette catégorie.</p>
         )}
       </div>
     </>

@@ -12,9 +12,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Absolute base for link-preview URLs (Open Graph). Set SITE_URL at build time in production.
+const siteUrl = process.env.SITE_URL ?? "http://localhost:3000";
+
 export const metadata: Metadata = {
-  title: "Kebetube | Senegal trending, with context",
-  description: "The best of Senegalese digital culture, curated with context.",
+  metadataBase: new URL(siteUrl),
+  title: "Kebetube | Les tendances du Sénégal, avec le contexte",
+  description: "Les vidéos YouTube et TikTok qui font parler le Sénégal et la diaspora, expliquées.",
+  openGraph: { siteName: "Kebetube", locale: "fr_SN", type: "website" },
 };
 
 export default function RootLayout({
@@ -23,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="fr">
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-gray-50 text-gray-900 min-h-screen`}
       >

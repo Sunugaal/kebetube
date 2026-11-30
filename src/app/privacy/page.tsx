@@ -1,20 +1,20 @@
-import React from 'react';
 import Link from 'next/link';
 
 export default function PrivacyPage() {
   return (
-    <main className="max-w-3xl mx-auto py-16 px-4">
-      <Link href="/" className="text-red-600 font-bold mb-8 block">&larr; Back to Home</Link>
-      <h1 className="text-3xl font-bold mb-6">Privacy Policy</h1>
-      <div className="prose prose-red">
-        <p>Last updated: October 2023</p>
-        <p>Your privacy is important to us.</p>
-        <h2>1. Data Collection</h2>
-        <p>We do not collect personal data unless you voluntarily provide it (e.g., email for beta access). We store this locally in your browser or temporarily for the purpose requested.</p>
-        <h2>2. Cookies</h2>
-        <p>We use local storage to remember your preferences.</p>
-        <h2>3. Third-Party Services</h2>
-        <p>Embedded videos may use cookies from their respective providers (YouTube, etc.).</p>
+    <main className="mx-auto max-w-3xl px-4 py-16">
+      <Link href="/" className="mb-8 block font-bold text-red-600">
+        ← Retour
+      </Link>
+      <h1 className="mb-6 text-3xl font-bold">Confidentialité</h1>
+      <div className="space-y-4 text-gray-700">
+        <p>Dernière mise à jour : novembre 2026.</p>
+        <p>Kebetube ne demande aucun compte et ne collecte aucune donnée personnelle à ce stade.</p>
+        <p>
+          Les vidéos sont intégrées depuis YouTube et TikTok. Leur lecteur n’est chargé que lorsque vous appuyez sur
+          lecture ; à partir de là, ces plateformes peuvent déposer leurs propres cookies.
+        </p>
+        <p>Cette page sera mise à jour avant l’ouverture des envois de vidéos et de la recherche enregistrée.</p>
       </div>
     </main>
   );

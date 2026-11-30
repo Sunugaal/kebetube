@@ -1,0 +1,59 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import ContextCard from '@/components/ContextCard';
+import RelativeTime from '@/components/RelativeTime';
+import ShareButtons from '@/components/ShareButtons';
+import VideoCard from '@/components/VideoCard';
+import { getTrend, getTrends, getVideosForTrend } from '@/lib/data';
+import { CATEGORY_LABELS, STATUS_LABELS } from '@/lib/format';
+
+interface PageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateStaticParams() {
+  return (await getTrends()).map((t) => ({ slug: t.slug }));
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const trend = await getTrend((await params).slug);
+  if (!trend) return {};
+  const title = `${trend.title} | Kebetube`;
+  return {
+    title,
+    description: trend.summary,
+    openGraph: { siteName: 'Kebetube', locale: 'fr_SN', title: trend.title, description: trend.summary, type: 'article' },
+    twitter: { card: 'summary_large_image', title: trend.title, description: trend.summary },
+  };
+}
+
+export default async function TrendPage({ params }: PageProps) {
+  const { slug } = await params;
+  const trend = await getTrend(slug);
+  if (!trend) notFound();
+  const videos = await getVideosForTrend(slug);
+
+  return (
+    <div className="mx-auto max-w-md">
+      <div className="bg-white p-4">
+        <div className="mb-2 flex items-center gap-2 text-xs text-gray-500">
+          <span className="font-semibold uppercase tracking-wider text-red-600">{STATUS_LABELS[trend.status]}</span>
+          <span>· {CATEGORY_LABELS[trend.category]}</span>
+          <span>· <RelativeTime iso={trend.updatedAt} prefix="mise à jour " /></span>
+        </div>
+        <h1 className="mb-2 text-2xl font-bold leading-tight">{trend.title}</h1>
+        <p className="mb-4 text-gray-700">{trend.summary}</p>
+        <ShareButtons path={`/app/tendances/${trend.slug}`} title={trend.title} hashtags={trend.hashtags} />
+      </div>
+      <div className="p-4">
+        <ContextCard points={trend.context} hashtags={trend.hashtags} />
+        <h2 className="mb-3 text-lg font-bold">
+          {videos.length} {videos.length > 1 ? 'vidéos' : 'vidéo'}
+        </h2>
+        {videos.map((v) => (
+          <VideoCard key={v.id} video={v} />
+        ))}
+      </div>
+    </div>
+  );
+}
