@@ -1,14 +1,12 @@
-import React from 'react';
-import collectionsData from '@/data/collections.json';
 import CollectionCard from '@/components/CollectionCard';
-import { Collection } from '@/types';
+import { getCollections } from '@/lib/data';
 
-export default function CollectionsPage() {
-  const collections = collectionsData as Collection[];
+export default async function CollectionsPage() {
+  const collections = await getCollections();
 
   return (
-    <div className="max-w-md mx-auto p-4">
-      <h1 className="text-2xl font-bold mb-6">Curated Collections</h1>
+    <div className="mx-auto max-w-md p-4">
+      <h1 className="mb-6 text-2xl font-bold">Curated Collections</h1>
       <div className="grid grid-cols-2 gap-4">
         {collections.map((collection) => (
           <CollectionCard key={collection.id} collection={collection} />

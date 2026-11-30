@@ -19,8 +19,13 @@
       "The context explains everything.",
       "Sabar culture to the world 🌍"
     ],
-    "relatedIds": ["v2", "v3", "v4"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v2",
+      "v3",
+      "v4"
+    ],
+    "category": "culture",
+    "duration": "8:12"
   },
   {
     "id": "v2",
@@ -42,8 +47,13 @@
       "The Wolof wordplay is genius.",
       "We needed this laugh today."
     ],
-    "relatedIds": ["v1", "v5", "v6"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v1",
+      "v5",
+      "v6"
+    ],
+    "category": "comedy",
+    "duration": "4:37"
   },
   {
     "id": "v3",
@@ -54,7 +64,7 @@
     "publishedAt": "1d ago",
     "views": "2.1M",
     "likes": "120K",
-    "contextLabel": "MUSIC ANALYIS",
+    "contextLabel": "MUSIC ANALYSIS",
     "contextBullets": [
       "The lyrics reference an old proverb about patience.",
       "Visuals pay homage to 1980s Dakar fashion.",
@@ -65,8 +75,13 @@
       "I didn't catch that reference at first.",
       "Pure art. 🎨"
     ],
-    "relatedIds": ["v1", "v7", "v8"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v1",
+      "v7",
+      "v8"
+    ],
+    "category": "music",
+    "duration": "11:05"
   },
   {
     "id": "v4",
@@ -88,8 +103,13 @@
       "Now I'm hungry.",
       "Respect the Ceebu Jën!"
     ],
-    "relatedIds": ["v9", "v10", "v1"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v9",
+      "v10",
+      "v1"
+    ],
+    "category": "society",
+    "duration": "14:20"
   },
   {
     "id": "v5",
@@ -111,8 +131,13 @@
       "Always wondered how they do that roll.",
       "More music history please!"
     ],
-    "relatedIds": ["v3", "v1", "v11"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v3",
+      "v1",
+      "v11"
+    ],
+    "category": "music",
+    "duration": "9:48"
   },
   {
     "id": "v6",
@@ -134,8 +159,13 @@
       "The struggle is real but we move.",
       "Dakar ne dort jamais!"
     ],
-    "relatedIds": ["v2", "v4", "v12"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v2",
+      "v4",
+      "v12"
+    ],
+    "category": "comedy",
+    "duration": "6:02"
   },
   {
     "id": "v7",
@@ -157,8 +187,13 @@
       "King of the arena has fallen.",
       "Sportmanship at its finest."
     ],
-    "relatedIds": ["v8", "v1", "v3"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v8",
+      "v1",
+      "v3"
+    ],
+    "category": "sports",
+    "duration": "12:45"
   },
   {
     "id": "v8",
@@ -180,8 +215,13 @@
       "Proud of our designers.",
       "Where can I buy look #3?"
     ],
-    "relatedIds": ["v3", "v7", "v9"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v3",
+      "v7",
+      "v9"
+    ],
+    "category": "culture",
+    "duration": "7:30"
   },
   {
     "id": "v9",
@@ -203,8 +243,13 @@
       "Everyone should visit once.",
       "Never forget."
     ],
-    "relatedIds": ["v4", "v10", "v11"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v4",
+      "v10",
+      "v11"
+    ],
+    "category": "culture",
+    "duration": "18:16"
   },
   {
     "id": "v10",
@@ -226,8 +271,13 @@
       "Medina has a soul of its own.",
       "Art is life."
     ],
-    "relatedIds": ["v9", "v6", "v12"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v9",
+      "v6",
+      "v12"
+    ],
+    "category": "culture",
+    "duration": "10:09"
   },
   {
     "id": "v11",
@@ -249,8 +299,13 @@
       "Great to see the youth building.",
       "Future is bright."
     ],
-    "relatedIds": ["v5", "v9", "v1"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v5",
+      "v9",
+      "v1"
+    ],
+    "category": "society",
+    "duration": "15:51"
   },
   {
     "id": "v12",
@@ -272,7 +327,12 @@
       "I use these every day.",
       "Teach the children."
     ],
-    "relatedIds": ["v6", "v10", "v2"],
-    "embedId": "dQw4w9WgXcQ"
+    "relatedIds": [
+      "v6",
+      "v10",
+      "v2"
+    ],
+    "category": "culture",
+    "duration": "5:24"
   }
 ]

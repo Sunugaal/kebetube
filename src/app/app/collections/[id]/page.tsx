@@ -1,27 +1,27 @@
-import React from 'react';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import collectionsData from '@/data/collections.json';
-import videosData from '@/data/videos.json';
 import VideoCard from '@/components/VideoCard';
-import { Collection, Video } from '@/types';
+import { getCollection, getCollections, getVideosByIds } from '@/lib/data';
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
+export async function generateStaticParams() {
+  const collections = await getCollections();
+  return collections.map((c) => ({ id: c.id }));
+}
+
 export default async function CollectionDetail({ params }: PageProps) {
   const { id } = await params;
-  const collection = (collectionsData as Collection[]).find((c) => c.id === id);
+  const collection = await getCollection(id);
 
   if (!collection) {
     notFound();
   }
 
-  const videos = (videosData as Video[]).filter((v) =>
-    collection.videoIds.includes(v.id)
-  );
+  const videos = await getVideosByIds(collection.videoIds);
 
   return (
     <div className="max-w-md mx-auto min-h-screen bg-gray-50">
@@ -31,6 +31,8 @@ export default async function CollectionDetail({ params }: PageProps) {
             src={collection.thumbnailUrl}
             alt={collection.title}
             fill
+            priority
+            sizes="(max-width: 448px) 100vw, 448px"
             className="object-cover opacity-60"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent"></div>

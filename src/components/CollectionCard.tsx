@@ -1,4 +1,3 @@
-import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Collection } from '@/types';
@@ -15,6 +14,7 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
           src={collection.thumbnailUrl}
           alt={collection.title}
           fill
+          sizes="(max-width: 448px) 50vw, 200px"
           className="object-cover transition-transform group-hover:scale-105"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>

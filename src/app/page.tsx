@@ -10,10 +10,14 @@ export default function LandingPage() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (email) {
-      localStorage.setItem('beta_email', email);
+      // MVP: no backend yet, so the email stays in this browser only.
+      // Replace with a real signup endpoint before launch.
+      try {
+        localStorage.setItem('beta_email', email);
+      } catch {
+        // Storage can be unavailable (private mode); the success state still shows.
+      }
       setSubmitted(true);
-      setTimeout(() => setSubmitted(false), 3000); // Reset after 3s or keep it?
-      // Just show success state
     }
   };
 

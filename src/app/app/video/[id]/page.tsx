@@ -1,46 +1,40 @@
-import React from 'react';
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import videosData from '@/data/videos.json';
 import ReactionCard from '@/components/ReactionCard';
 import ContextBadge from '@/components/ContextBadge';
-import { Video } from '@/types';
+import VideoPlayer from '@/components/VideoPlayer';
+import { getVideo, getVideos, getVideosByIds } from '@/lib/data';
 
 interface PageProps {
   params: Promise<{ id: string }>;
 }
 
+export async function generateStaticParams() {
+  const videos = await getVideos();
+  return videos.map((v) => ({ id: v.id }));
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const video = await getVideo(id);
+  return video ? { title: `${video.title} | Kebetube`, description: video.contextBullets[0] } : {};
+}
+
 export default async function VideoDetail({ params }: PageProps) {
   const { id } = await params;
-  const video = (videosData as Video[]).find((v) => v.id === id);
+  const video = await getVideo(id);
 
   if (!video) {
     notFound();
   }
 
-  // Find related videos
-  const relatedVideos = (videosData as Video[]).filter(v => video.relatedIds.includes(v.id));
+  const relatedVideos = await getVideosByIds(video.relatedIds);
 
   return (
     <div className="max-w-md mx-auto bg-white min-h-[calc(100vh-8rem)]">
-      {/* Video Player Placeholder */}
-      <div className="aspect-video bg-black w-full relative group">
-         {/* Fake Player UI */}
-         <div className="absolute inset-0 flex items-center justify-center">
-             <div className="w-16 h-16 bg-red-600/90 rounded-full flex items-center justify-center cursor-pointer group-hover:scale-110 transition-transform">
-                <svg className="w-8 h-8 text-white fill-current" viewBox="0 0 24 24">
-                   <path d="M8 5v14l11-7z" />
-                </svg>
-             </div>
-         </div>
-         <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/80 to-transparent">
-            <div className="text-white text-xs font-mono">00:00 / 12:45</div>
-            <div className="h-1 bg-gray-600 mt-2 rounded-full overflow-hidden">
-                <div className="h-full w-1/3 bg-red-600"></div>
-            </div>
-         </div>
-      </div>
+      <VideoPlayer title={video.title} thumbnailUrl={video.thumbnailUrl} embedId={video.embedId} />
 
       <div className="p-4">
         <div className="flex items-center space-x-2 mb-2">
@@ -60,9 +54,7 @@ export default async function VideoDetail({ params }: PageProps) {
                     <div className="text-xs text-gray-500">{video.publishedAt}</div>
                 </div>
             </div>
-            <button className="px-4 py-2 bg-gray-900 text-white text-sm font-bold rounded-full">
-                Subscribe
-            </button>
+            <span className="text-xs text-gray-500">{video.platform}</span>
         </div>
 
         {/* Cultural Context Card */}
@@ -107,6 +99,7 @@ export default async function VideoDetail({ params }: PageProps) {
                                 src={related.thumbnailUrl}
                                 alt={related.title}
                                 fill
+                                sizes="(max-width: 448px) 50vw, 220px"
                                 className="object-cover"
                             />
                         </div>
