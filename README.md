@@ -55,7 +55,7 @@ Pour retirer les exemples : supprimer les entrées `ex-*` de `videos.json` et le
 Le dépôt contient un `Dockerfile` (sortie Next.js *standalone*) et un `docker-compose.yml`.
 
 1. Dans Coolify : nouvelle ressource depuis ce dépôt GitHub, build pack **Dockerfile** (ou Docker Compose).
-2. Variable de build **`SITE_URL`** = l'URL publique (ex. `https://kebetube.sn`). Elle sert aux aperçus WhatsApp : sans elle, les images d'aperçu pointent vers `localhost`.
+2. Variable de build **`SITE_URL`** = l'URL publique (ex. `https://kebetube.dakhine.tech`). Elle sert aux aperçus WhatsApp : sans elle, les images d'aperçu pointent vers `localhost`.
 3. Port exposé : `3000`.
 
 En local : `docker compose up --build`. Postgres et n8n rejoindront le compose en phase 2.
@@ -89,4 +89,4 @@ scripts/add-video.ts
 - oEmbed ne donne ni date de publication ni nombre de vues : on affiche la date d'ajout (vues réelles en phase 3 via l'API YouTube).
 - Pas encore d'envoi de liens, de votes ni de base de données (phase 2).
 
-Feuille de route complète : voir le PRD « Kebetube v0.2 : vidéos, tendances et partage ».
+Feuille de route complète : [`docs/PRD.md`](docs/PRD.md) (version figée ; la version vivante est le document Claude Docs du projet) et [`docs/sources-de-depart.md`](docs/sources-de-depart.md).
