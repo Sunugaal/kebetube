@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { embedUrl, parseVideoUrl, videoIdFor } from './embed';
+import { embedUrl, metaFromOEmbed, parseVideoUrl, videoIdFor } from './embed';
 
 describe('parseVideoUrl', () => {
   it.each([
@@ -48,5 +48,38 @@ describe('embeds', () => {
     expect(videoIdFor('tiktok', '123')).toBe('tt-123');
     expect(embedUrl('youtube', 'abcdefghijk')).toContain('youtube-nocookie.com/embed/abcdefghijk');
     expect(embedUrl('tiktok', '123')).toContain('tiktok.com/player/v1/123');
+  });
+});
+
+describe('metaFromOEmbed', () => {
+  const url = 'https://www.tiktok.com/@pulsesenegal/video/7713935784235142401';
+
+  it('prend les champs oEmbed quand ils sont présents', () => {
+    expect(
+      metaFromOEmbed({ title: ' Titre ', author_name: 'Pulse Sénégal', author_url: 'https://www.tiktok.com/@pulsesenegal', thumbnail_url: 'https://cdn/x.jpg' }, url),
+    ).toEqual({ title: 'Titre', creatorName: 'Pulse Sénégal', creatorUrl: 'https://www.tiktok.com/@pulsesenegal', thumbnailUrl: 'https://cdn/x.jpg' });
+  });
+
+  it('se rabat sur le html d’intégration et le lien quand TikTok ne renvoie que l’iframe', () => {
+    const html =
+      '<blockquote class="tiktok-embed" cite="' + url + '" data-video-id="7713935784235142401"><section>' +
+      '<a target="_blank" title="@pulsesenegal" href="https://www.tiktok.com/@pulsesenegal">@pulsesenegal</a> ' +
+      'Le match d&#39;hier &amp; la réaction <a title="lions" href="#">#lions</a> ' +
+      '<a target="_blank" title="♬ son original" href="#">♬ son original - Pulse</a></section></blockquote>';
+    expect(metaFromOEmbed({ html }, url)).toEqual({
+      title: "Le match d'hier & la réaction #lions",
+      creatorName: '@pulsesenegal',
+      creatorUrl: 'https://www.tiktok.com/@pulsesenegal',
+      thumbnailUrl: null,
+    });
+  });
+
+  it('laisse null ce qui est introuvable', () => {
+    expect(metaFromOEmbed({}, 'https://www.youtube.com/watch?v=abcdefghijk')).toEqual({
+      title: null,
+      creatorName: null,
+      creatorUrl: null,
+      thumbnailUrl: null,
+    });
   });
 });

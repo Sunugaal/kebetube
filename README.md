@@ -31,7 +31,8 @@ npm run add-video -- "https://www.tiktok.com/@compte/video/123…" --tendance ch
 ```
 
 - Titre, auteur et miniature sont remplis via **oEmbed** (gratuit, sans clé).
-- `--tendance` peut être répété ; `--categorie` ∈ `musique, humour, culture, societe, sport, religion` ; `--note "…"` facultatif.
+- `--tendance` peut être répété ; `--categorie` ∈ `musique, humour, culture, societe, sport, religion` ; `--note "…"` et `--titre "…"` facultatifs.
+- Si TikTok répond sans titre ni miniature (cas observé), le script prend la légende de la vidéo comme titre (à relire, ou forcer avec `--titre`) et utilise l'image d'aperçu Kebetube comme miniature.
 - Pour TikTok, la miniature est téléchargée dans `public/thumbnails/` (les URL de miniatures TikTok expirent).
 - Committer `src/data/videos.json` (et `public/thumbnails/`) : le redéploiement publie la vidéo.
 
@@ -56,7 +57,9 @@ Le dépôt contient un `Dockerfile` (sortie Next.js *standalone*) et un `docker-
 
 1. Dans Coolify : nouvelle ressource depuis ce dépôt GitHub, build pack **Dockerfile** (ou Docker Compose).
 2. Variable de build **`SITE_URL`** = l'URL publique (ex. `https://kebetube.dakhine.tech`). Elle sert aux aperçus WhatsApp : sans elle, les images d'aperçu pointent vers `localhost`.
-3. Port exposé : `3000`.
+3. Port exposé : `3000`. Healthcheck : `GET /` sur l'hôte **`127.0.0.1`** (pas `localhost` : dans l'image Alpine, `localhost` résout en IPv6 alors que le serveur écoute en IPv4).
+
+En production : https://kebetube.dakhine.tech (Coolify, branche `main`).
 
 En local : `docker compose up --build`. Postgres et n8n rejoindront le compose en phase 2.
 

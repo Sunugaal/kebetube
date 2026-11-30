@@ -75,3 +75,58 @@ export function oembedUrl(platform: Platform, url: string): string {
 export function youtubeThumbnail(sourceId: string): string {
   return `https://i.ytimg.com/vi/${sourceId}/hqdefault.jpg`;
 }
+
+export interface OEmbedResponse {
+  title?: string;
+  author_name?: string;
+  author_unique_id?: string;
+  author_url?: string;
+  thumbnail_url?: string;
+  html?: string;
+}
+
+export interface VideoMeta {
+  title: string | null;
+  creatorName: string | null;
+  creatorUrl: string | null;
+  thumbnailUrl: string | null;
+}
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", '#39': "'", nbsp: ' ' };
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&([a-z]+|#39);/gi, (m, name) => ENTITIES[name.toLowerCase()] ?? m);
+}
+
+/**
+ * Turns an oEmbed answer into the fields we store, with fallbacks for TikTok answers that come
+ * back with only the embed `html` (observed in production on 30 Nov 2026): the caption is read
+ * from the embed blockquote and the creator from the video URL. Missing fields stay null so the
+ * caller can decide (fail, ask for --titre, or use a generated thumbnail).
+ */
+export function metaFromOEmbed(meta: OEmbedResponse, url: string): VideoMeta {
+  const handle = url.match(/tiktok\.com\/@([^/?#]+)/)?.[1] ?? null;
+
+  let caption: string | null = null;
+  if (meta.html) {
+    const section = meta.html.match(/<section[^>]*>([\s\S]*?)<\/section>/i)?.[1] ?? '';
+    const text = decodeEntities(
+      section
+        .replace(/<a[^>]*>\s*@[^<]*<\/a>/i, ' ') // leading "@creator" link
+        .replace(/<a[^>]*>\s*♬[\s\S]*?<\/a>/gi, ' ') // "♬ original sound" link
+        .replace(/<[^>]+>/g, ' '),
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    caption = text ? (text.length > 140 ? `${text.slice(0, 137).trimEnd()}…` : text) : null;
+  }
+
+  return {
+    title: meta.title?.trim() || caption,
+    creatorName: meta.author_name?.trim() || meta.author_unique_id?.trim() || (handle ? `@${handle}` : null),
+    creatorUrl: meta.author_url || (handle ? `https://www.tiktok.com/@${handle}` : null),
+    thumbnailUrl: meta.thumbnail_url || null,
+  };
+}
