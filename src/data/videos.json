@@ -1,0 +1,338 @@
+[
+  {
+    "id": "v1",
+    "title": "Leeral: Why this Sabar dance is viral right now",
+    "creatorName": "Cultural Creator",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v1/640/360",
+    "publishedAt": "2h ago",
+    "views": "1.2M",
+    "likes": "45K",
+    "contextLabel": "WOLOF SLANG",
+    "contextBullets": [
+      "The term 'Leeral' means to clarify or shed light.",
+      "This specific dance move originated in suburban Dakar.",
+      "It represents a modern twist on traditional rhythms."
+    ],
+    "reactions": [
+      "This rhythm is unmatched! 🔥",
+      "The context explains everything.",
+      "Sabar culture to the world 🌍"
+    ],
+    "relatedIds": [
+      "v2",
+      "v3",
+      "v4"
+    ],
+    "category": "culture",
+    "duration": "8:12"
+  },
+  {
+    "id": "v2",
+    "title": "Grand Théâtre: The funniest imitation of the week",
+    "creatorName": "Galsen Comedy",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v2/640/360",
+    "publishedAt": "5h ago",
+    "views": "850k",
+    "likes": "32K",
+    "contextLabel": "SATIRE",
+    "contextBullets": [
+      "Satirizes local political figures in a lighthearted way.",
+      "Referencing the recent debate on infrastructure.",
+      "Uses classic Dakar comedic tropes."
+    ],
+    "reactions": [
+      "I can't stop laughing at the accent! 😂",
+      "The Wolof wordplay is genius.",
+      "We needed this laugh today."
+    ],
+    "relatedIds": [
+      "v1",
+      "v5",
+      "v6"
+    ],
+    "category": "comedy",
+    "duration": "4:37"
+  },
+  {
+    "id": "v3",
+    "title": "Wally Seck's new clip: Hidden meanings explained",
+    "creatorName": "Music Insider",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v3/640/360",
+    "publishedAt": "1d ago",
+    "views": "2.1M",
+    "likes": "120K",
+    "contextLabel": "MUSIC ANALYSIS",
+    "contextBullets": [
+      "The lyrics reference an old proverb about patience.",
+      "Visuals pay homage to 1980s Dakar fashion.",
+      "Collaborated with an underground beatmaker."
+    ],
+    "reactions": [
+      "Wally never disappoints!",
+      "I didn't catch that reference at first.",
+      "Pure art. 🎨"
+    ],
+    "relatedIds": [
+      "v1",
+      "v7",
+      "v8"
+    ],
+    "category": "music",
+    "duration": "11:05"
+  },
+  {
+    "id": "v4",
+    "title": "Senegalese Jollof vs. The World: Final Verdict",
+    "creatorName": "Foodie Dakar",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v4/640/360",
+    "publishedAt": "3d ago",
+    "views": "500k",
+    "likes": "25K",
+    "contextLabel": "CULINARY DEBATE",
+    "contextBullets": [
+      "The ongoing friendly rivalry between West African nations.",
+      "Highlighting the unique 'Ceebu Jën' ingredients.",
+      "UNESCO intangible heritage status mentioned."
+    ],
+    "reactions": [
+      "Senegal won this years ago. 🇸🇳",
+      "Now I'm hungry.",
+      "Respect the Ceebu Jën!"
+    ],
+    "relatedIds": [
+      "v9",
+      "v10",
+      "v1"
+    ],
+    "category": "society",
+    "duration": "14:20"
+  },
+  {
+    "id": "v5",
+    "title": "Understanding the 'Mbalax' drum patterns",
+    "creatorName": "Rhythm Lab",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v5/640/360",
+    "publishedAt": "4d ago",
+    "views": "300k",
+    "likes": "15K",
+    "contextLabel": "MUSIC THEORY",
+    "contextBullets": [
+      "Mbalax fuses traditional Sabar with western pop/jazz.",
+      "The 'tama' talking drum is the lead instrument here.",
+      "Popularized by Youssou N'Dour globally."
+    ],
+    "reactions": [
+      "Educational and groovy.",
+      "Always wondered how they do that roll.",
+      "More music history please!"
+    ],
+    "relatedIds": [
+      "v3",
+      "v1",
+      "v11"
+    ],
+    "category": "music",
+    "duration": "9:48"
+  },
+  {
+    "id": "v6",
+    "title": "Dakar Traffic Hacks: Surviving the commute",
+    "creatorName": "City Life",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v6/640/360",
+    "publishedAt": "5d ago",
+    "views": "150k",
+    "likes": "8K",
+    "contextLabel": "URBAN SURVIVAL",
+    "contextBullets": [
+      " navigating the 'Car Rapide' routes effectively.",
+      "Best times to avoid the Corniche Ouest.",
+      "Motorcycle taxi etiquette tips."
+    ],
+    "reactions": [
+      "This saved me 20 mins today.",
+      "The struggle is real but we move.",
+      "Dakar ne dort jamais!"
+    ],
+    "relatedIds": [
+      "v2",
+      "v4",
+      "v12"
+    ],
+    "category": "comedy",
+    "duration": "6:02"
+  },
+  {
+    "id": "v7",
+    "title": "Traditional Wrestling: The shocking upset",
+    "creatorName": "Lamb J",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v7/640/360",
+    "publishedAt": "6d ago",
+    "views": "3.5M",
+    "likes": "200K",
+    "contextLabel": "SPORTS",
+    "contextBullets": [
+      "Laamb is the national sport of Senegal.",
+      "The underdog used a technique from the 90s.",
+      "Mystical preparations 'gris-gris' were a talking point."
+    ],
+    "reactions": [
+      "Unbelievable match!",
+      "King of the arena has fallen.",
+      "Sportmanship at its finest."
+    ],
+    "relatedIds": [
+      "v8",
+      "v1",
+      "v3"
+    ],
+    "category": "sports",
+    "duration": "12:45"
+  },
+  {
+    "id": "v8",
+    "title": "Fashion Week Dakar: Top 5 Looks",
+    "creatorName": "Style Sen",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v8/640/360",
+    "publishedAt": "1w ago",
+    "views": "600k",
+    "likes": "40K",
+    "contextLabel": "FASHION",
+    "contextBullets": [
+      "Showcasing modern African prints and textiles.",
+      "Designers focusing on sustainable local fabrics.",
+      "Influence of traditional Boubou styles."
+    ],
+    "reactions": [
+      "Those colors are popping!",
+      "Proud of our designers.",
+      "Where can I buy look #3?"
+    ],
+    "relatedIds": [
+      "v3",
+      "v7",
+      "v9"
+    ],
+    "category": "culture",
+    "duration": "7:30"
+  },
+  {
+    "id": "v9",
+    "title": "The story behind Gorée Island",
+    "creatorName": "History Focus",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v9/640/360",
+    "publishedAt": "1w ago",
+    "views": "900k",
+    "likes": "55K",
+    "contextLabel": "HISTORY",
+    "contextBullets": [
+      "A memorial to the Atlantic slave trade.",
+      "UNESCO World Heritage site since 1978.",
+      "A symbol of reconciliation and memory."
+    ],
+    "reactions": [
+      "Powerful history.",
+      "Everyone should visit once.",
+      "Never forget."
+    ],
+    "relatedIds": [
+      "v4",
+      "v10",
+      "v11"
+    ],
+    "category": "culture",
+    "duration": "18:16"
+  },
+  {
+    "id": "v10",
+    "title": "Street Art in Medina: A Walkthrough",
+    "creatorName": "Art Walk",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v10/640/360",
+    "publishedAt": "2w ago",
+    "views": "200k",
+    "likes": "12K",
+    "contextLabel": "ART",
+    "contextBullets": [
+      "Medina is one of the oldest neighborhoods in Dakar.",
+      "Open-air museum concept initiated by local artists.",
+      "Murals depicting daily life and historical figures."
+    ],
+    "reactions": [
+      "Beautiful murals.",
+      "Medina has a soul of its own.",
+      "Art is life."
+    ],
+    "relatedIds": [
+      "v9",
+      "v6",
+      "v12"
+    ],
+    "category": "culture",
+    "duration": "10:09"
+  },
+  {
+    "id": "v11",
+    "title": "Tech in Dakar: The Startup Ecosystem",
+    "creatorName": "Tech Hub",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v11/640/360",
+    "publishedAt": "2w ago",
+    "views": "400k",
+    "likes": "28K",
+    "contextLabel": "TECHNOLOGY",
+    "contextBullets": [
+      "Dakar is becoming a major tech hub in West Africa.",
+      "Focus on Fintech and Agritech solutions.",
+      "Incubators supporting young entrepreneurs."
+    ],
+    "reactions": [
+      "Innovation is happening here.",
+      "Great to see the youth building.",
+      "Future is bright."
+    ],
+    "relatedIds": [
+      "v5",
+      "v9",
+      "v1"
+    ],
+    "category": "society",
+    "duration": "15:51"
+  },
+  {
+    "id": "v12",
+    "title": "Wolof Proverbs you need to know",
+    "creatorName": "Language Daily",
+    "platform": "YouTube",
+    "thumbnailUrl": "https://picsum.photos/seed/v12/640/360",
+    "publishedAt": "3w ago",
+    "views": "750k",
+    "likes": "38K",
+    "contextLabel": "LANGUAGE",
+    "contextBullets": [
+      "Proverbs are central to Senegalese communication.",
+      "'Ndokk' implies water is life.",
+      "Wisdom passed down through generations."
+    ],
+    "reactions": [
+      "Deep wisdom.",
+      "I use these every day.",
+      "Teach the children."
+    ],
+    "relatedIds": [
+      "v6",
+      "v10",
+      "v2"
+    ],
+    "category": "culture",
+    "duration": "5:24"
+  }
+]
