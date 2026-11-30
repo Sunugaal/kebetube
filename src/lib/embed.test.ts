@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { embedUrl, parseVideoUrl, videoIdFor } from './embed';
+
+describe('parseVideoUrl', () => {
+  it.each([
+    'https://www.youtube.com/watch?v=abcdefghijk',
+    'https://youtube.com/watch?v=abcdefghijk&t=42s',
+    'https://m.youtube.com/watch?v=abcdefghijk',
+    'https://youtu.be/abcdefghijk?si=xyz',
+    'https://www.youtube.com/shorts/abcdefghijk',
+    'https://www.youtube.com/embed/abcdefghijk',
+    'https://www.youtube.com/live/abcdefghijk',
+  ])('reconnaît le lien YouTube %s', (link) => {
+    expect(parseVideoUrl(link)).toEqual({
+      platform: 'youtube',
+      sourceId: 'abcdefghijk',
+      url: 'https://www.youtube.com/watch?v=abcdefghijk',
+    });
+  });
+
+  it('reconnaît une vidéo TikTok et normalise le lien', () => {
+    expect(parseVideoUrl('https://www.tiktok.com/@page_sn221/video/7312345678901234567?is_from_webapp=1')).toEqual({
+      platform: 'tiktok',
+      sourceId: '7312345678901234567',
+      url: 'https://www.tiktok.com/@page_sn221/video/7312345678901234567',
+    });
+  });
+
+  it('signale les liens courts TikTok à résoudre', () => {
+    expect(parseVideoUrl('https://vm.tiktok.com/ZMabc123/')).toEqual({
+      platform: 'tiktok',
+      sourceId: null,
+      url: 'https://vm.tiktok.com/ZMabc123/',
+    });
+  });
+
+  it.each(['pas un lien', 'https://www.instagram.com/reel/abc/', 'https://www.youtube.com/watch?v=court', 'https://www.tiktok.com/@compte'])(
+    'refuse %s',
+    (link) => {
+      expect(parseVideoUrl(link)).toBeNull();
+    },
+  );
+});
+
+describe('embeds', () => {
+  it('construit des ids internes et des URLs de lecteur', () => {
+    expect(videoIdFor('youtube', 'abcdefghijk')).toBe('yt-abcdefghijk');
+    expect(videoIdFor('tiktok', '123')).toBe('tt-123');
+    expect(embedUrl('youtube', 'abcdefghijk')).toContain('youtube-nocookie.com/embed/abcdefghijk');
+    expect(embedUrl('tiktok', '123')).toContain('tiktok.com/player/v1/123');
+  });
+});

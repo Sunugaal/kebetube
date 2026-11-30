@@ -1,34 +1,42 @@
-export type Platform = 'YouTube' | 'TikTok' | 'Instagram';
+export type Platform = 'youtube' | 'tiktok';
 
-export type Category = 'music' | 'comedy' | 'culture' | 'society' | 'sports';
+export type Category = 'musique' | 'humour' | 'culture' | 'societe' | 'sport' | 'religion';
+
+export type TrendStatus = 'montante' | 'au-pic' | 'retombee';
 
 export interface Video {
+  /** Stable internal id, e.g. "yt-dQw4w9WgXcQ" or "tt-7031478613688222725". */
   id: string;
+  platform: Platform;
+  /** Platform-side id used to build the embed. Absent = no playable source yet. */
+  sourceId?: string;
+  /** Canonical link to the video on its platform. */
+  url?: string;
   title: string;
   creatorName: string;
-  platform: Platform;
-  category: Category;
+  creatorUrl?: string;
   thumbnailUrl: string;
-  /** Display string for now ("2h ago"); becomes an ISO date once a real backend exists. */
-  publishedAt: string;
-  duration: string;
-  views: string;
-  likes: string;
-  contextLabel: string;
-  contextBullets: string[];
-  reactions: string[];
-  relatedIds: string[];
-  /** YouTube video id. Absent = no playable source yet (player shows a placeholder). */
-  embedId?: string;
+  category: Category;
+  /** Slugs of the trends this video belongs to (a video can sit in several). */
+  trendSlugs: string[];
+  /** ISO date the video was added to Kebetube (oEmbed gives no upload date). */
+  addedAt: string;
+  /** Optional one-line note specific to this video; the cultural context lives on the trend. */
+  note?: string;
 }
 
-export interface Collection {
-  id: string;
+export interface Trend {
+  slug: string;
   title: string;
-  description: string;
-  thumbnailUrl: string;
-  videoIds: string[];
-  curatorName: string;
+  /** One sentence shown on cards and in link previews. */
+  summary: string;
+  /** 2–4 short points of cultural context, written by the curators. */
+  context: string[];
+  hashtags: string[];
+  status: TrendStatus;
+  category: Category;
+  startedAt: string;
+  updatedAt: string;
 }
 
 export interface Creator {

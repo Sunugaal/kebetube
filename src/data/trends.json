@@ -1,0 +1,94 @@
+[
+  {
+    "slug": "challenge-sabar",
+    "title": "Le challenge sabar de la semaine",
+    "summary": "Un pas de sabar repris par des milliers de danseurs, de Pikine à Paris.",
+    "context": [
+      "Le sabar est à la fois un tambour et une danse, au cœur des fêtes de quartier.",
+      "Le pas viral vient d’un mariage filmé en banlieue de Dakar.",
+      "La diaspora le reprend en ajoutant la ville où elle vit en légende."
+    ],
+    "hashtags": [
+      "#sabarchallenge",
+      "#galsen",
+      "#senegal"
+    ],
+    "status": "montante",
+    "category": "culture",
+    "startedAt": "2026-11-27T09:00:00Z",
+    "updatedAt": "2026-11-30T08:00:00Z"
+  },
+  {
+    "slug": "nouveau-son-mbalax",
+    "title": "Le nouveau son mbalax qui tourne partout",
+    "summary": "Un clip sorti cette semaine, analysé ligne par ligne par les fans.",
+    "context": [
+      "Le mbalax mélange rythmes traditionnels et instruments modernes.",
+      "Les paroles reprennent un vieux proverbe sur la patience.",
+      "Le clip rend hommage à la mode dakaroise des années 1980."
+    ],
+    "hashtags": [
+      "#mbalax",
+      "#nouveauclip",
+      "#musiquesenegalaise"
+    ],
+    "status": "au-pic",
+    "category": "musique",
+    "startedAt": "2026-11-24T18:00:00Z",
+    "updatedAt": "2026-11-29T20:00:00Z"
+  },
+  {
+    "slug": "lions-football",
+    "title": "Les Lions font parler d’eux",
+    "summary": "Résumé, réactions et débats après le dernier match des Lions.",
+    "context": [
+      "« Gaïndé » signifie lion en wolof : c’est le surnom de l’équipe nationale.",
+      "Les supporters comparent cette génération à celle de 2002."
+    ],
+    "hashtags": [
+      "#lions",
+      "#teamsenegal",
+      "#gainde"
+    ],
+    "status": "au-pic",
+    "category": "sport",
+    "startedAt": "2026-11-25T21:00:00Z",
+    "updatedAt": "2026-11-28T12:00:00Z"
+  },
+  {
+    "slug": "embouteillages-dakar",
+    "title": "Dakar et ses embouteillages",
+    "summary": "Les vidéos qui tournent en dérision les trajets quotidiens.",
+    "context": [
+      "Les « cars rapides » sont un symbole de Dakar, souvent mis en scène dans l’humour local.",
+      "Les sketchs jouent sur les mots wolof échangés entre chauffeurs et passagers."
+    ],
+    "hashtags": [
+      "#dakar",
+      "#carrapide",
+      "#humour221"
+    ],
+    "status": "retombee",
+    "category": "humour",
+    "startedAt": "2026-11-15T07:00:00Z",
+    "updatedAt": "2026-11-22T10:00:00Z"
+  },
+  {
+    "slug": "proverbes-wolof",
+    "title": "Les proverbes wolof expliqués",
+    "summary": "Des créateurs expliquent les proverbes que répètent les anciens.",
+    "context": [
+      "Les proverbes servent à conseiller sans offenser.",
+      "Beaucoup de jeunes de la diaspora les découvrent grâce à ces vidéos."
+    ],
+    "hashtags": [
+      "#wolof",
+      "#proverbe",
+      "#culturesenegalaise"
+    ],
+    "status": "montante",
+    "category": "culture",
+    "startedAt": "2026-11-26T10:00:00Z",
+    "updatedAt": "2026-11-30T06:00:00Z"
+  }
+]

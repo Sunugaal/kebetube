@@ -1,0 +1,11 @@
+# Local run and Coolify deployment ("Docker Compose" build pack).
+# Postgres and n8n join this file in phase 2, when the app starts using them.
+services:
+  app:
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+    ports:
+      - "3000:3000"
+    restart: unless-stopped

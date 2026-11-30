@@ -1,82 +1,92 @@
 # Kebetube 🇸🇳
 
-Mobile-first web app for Senegalese trending videos — **with the cultural context** that makes them make sense.
+Les vidéos YouTube et TikTok qui font parler le Sénégal et la diaspora, regroupées par **tendance**, avec le **contexte** culturel, et faciles à **partager sur WhatsApp**.
 
-> Status: **v0.1 base** — fully static, mock data, no backend. The goal of this version is a clean,
-> working skeleton to iterate on, not a launch.
+> Statut : **phase 1** du PRD v0.2 (catalogue, tendances, partage, recherche simple).
+> Les 12 vidéos et 5 tendances livrées sont des **exemples** sans source réelle : à remplacer avec `npm run add-video`.
 
-## Run it
+## Lancer
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 ```
 
-| Script              | What it does                           |
-| ------------------- | -------------------------------------- |
-| `npm run dev`       | Dev server with hot reload             |
-| `npm run build`     | Production build (all pages prerendered) |
-| `npm start`         | Serve the production build             |
-| `npm run lint`      | ESLint (Next.js core-web-vitals + TS)  |
-| `npm run typecheck` | `tsc --noEmit`                         |
+| Script | Rôle |
+| --- | --- |
+| `npm run dev` | Serveur de développement |
+| `npm run build` / `npm start` | Build de production (pages pré-générées) |
+| `npm test` | Tests unitaires (Vitest) |
+| `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
+| `npm run add-video -- <lien> …` | Ajoute une vidéo au catalogue (voir plus bas) |
 
-Requires Node ≥ 20.9.
+Node ≥ 22.18 (le script `add-video` est exécuté directement en TypeScript par Node).
 
-## Stack
+## Ajouter du contenu
 
-Next.js 16 (App Router) · React 19 · TypeScript 5 · Tailwind CSS 4 · local JSON data.
+**Une vidéo** (YouTube ou TikTok, liens courts acceptés) :
+
+```bash
+npm run add-video -- "https://www.tiktok.com/@compte/video/123…" --tendance challenge-sabar --categorie culture
+```
+
+- Titre, auteur et miniature sont remplis via **oEmbed** (gratuit, sans clé).
+- `--tendance` peut être répété ; `--categorie` ∈ `musique, humour, culture, societe, sport, religion` ; `--note "…"` facultatif.
+- Pour TikTok, la miniature est téléchargée dans `public/thumbnails/` (les URL de miniatures TikTok expirent).
+- Committer `src/data/videos.json` (et `public/thumbnails/`) : le redéploiement publie la vidéo.
+
+**Une tendance** : ajouter un objet dans `src/data/trends.json` (`slug`, `title`, `summary`, 2 à 4 points de `context`, `hashtags`, `status` = `montante | au-pic | retombee`, `category`, dates ISO). Le contexte s'écrit **par tendance**, pas par vidéo.
+
+Pour retirer les exemples : supprimer les entrées `ex-*` de `videos.json` et les tendances d'exemple, puis retirer `picsum.photos` de `next.config.ts`.
 
 ## Routes
 
-| Route                    | Purpose                                                  |
-| ------------------------ | -------------------------------------------------------- |
-| `/`                      | Landing page + beta email capture                        |
-| `/app`                   | Feed, filterable by category                             |
-| `/app/video/[id]`        | Player, cultural context, reactions, "watch next"        |
-| `/app/collections`       | Curated collections                                      |
-| `/app/collections/[id]`  | Videos of one collection (curated order preserved)       |
-| `/app/creators`          | Creators, derived from the video catalogue               |
-| `/app/profile`           | Placeholder until accounts exist                         |
-| `/privacy`, `/terms`     | Legal placeholders                                       |
+| Route | Contenu |
+| --- | --- |
+| `/` | Page de présentation |
+| `/app` | Tendances du moment + dernières vidéos filtrables |
+| `/app/tendances`, `/app/tendances/[slug]` | Tendances ; page d'une tendance (contexte, hashtags, vidéos, partage) |
+| `/app/video/[id]` | Lecteur YouTube/TikTok, tendance(s) liée(s), « À voir aussi », partage |
+| `/app/recherche?q=` | Recherche sans accents ni casse (titres, créateurs, hashtags, contexte) |
+| `/app/createurs` | Créateurs présents dans le catalogue |
+
+## Déploiement (Coolify)
+
+Le dépôt contient un `Dockerfile` (sortie Next.js *standalone*) et un `docker-compose.yml`.
+
+1. Dans Coolify : nouvelle ressource depuis ce dépôt GitHub, build pack **Dockerfile** (ou Docker Compose).
+2. Variable de build **`SITE_URL`** = l'URL publique (ex. `https://kebetube.sn`). Elle sert aux aperçus WhatsApp : sans elle, les images d'aperçu pointent vers `localhost`.
+3. Port exposé : `3000`.
+
+En local : `docker compose up --build`. Postgres et n8n rejoindront le compose en phase 2.
 
 ## Structure
 
 ```
 src/
-  app/          routes (server components by default)
-  components/   UI; only FeedFilters, VideoPlayer, BottomNav and the landing page are client components
-  lib/data.ts   ← the ONLY place that reads data
-  data/         mock JSON (12 videos, 6 collections)
-  types/        domain types: Video, Collection, Creator
+  app/            routes (composants serveur par défaut)
+  components/     UI ; client : VideoPlayer, ShareButtons, FeedFilters, RelativeTime, BottomNav
+  lib/data.ts     ← seul endroit qui lit les données (JSON aujourd'hui, Postgres en phase 2)
+  lib/embed.ts    reconnaissance des liens YouTube/TikTok, URLs de lecteur et d'oEmbed
+  lib/format.ts   libellés FR, dates relatives, normalisation pour la recherche
+  lib/og.tsx      image d'aperçu (Open Graph) des vidéos et tendances
+  data/           videos.json, trends.json
+scripts/add-video.ts
 ```
 
-## Key decisions
+## Décisions
 
-- **One data access layer (`src/lib/data.ts`).** Pages never import JSON directly. The functions are
-  already `async`, so moving to an API/DB (Supabase, a CMS, a scraper pipeline…) only touches this
-  file. This is the main seam for the next phase.
-- **Static by default.** Video and collection pages use `generateStaticParams`, so the whole app is
-  prerendered: fast on mobile networks, free to host. Revisit once content is dynamic (ISR).
-- **Click-to-load player.** `VideoPlayer` shows the thumbnail and loads the YouTube iframe
-  (`youtube-nocookie`) only on tap — saves data and avoids third-party cookies until the user opts in.
-  Videos without an `embedId` show "Video source coming soon". The previous mock data pointed every
-  video at the same placeholder YouTube ID; those IDs were removed rather than shipping a fake player.
-- **Category is a typed field**, not a text match on titles. Filters are derived from the categories
-  actually present in the data, and an empty result shows an empty state (no silent fallback).
+- **Couche de données unique (`lib/data.ts`)**, déjà asynchrone : le passage à Postgres (phase 2) ne touche que ce fichier.
+- **Contexte par tendance** : 5 à 10 textes par semaine pour les curateurs, au lieu d'un par vidéo.
+- **Lecteur chargé au toucher** (miniature d'abord) : économie de données mobiles, pas de cookies YouTube/TikTok avant lecture. TikTok s'affiche en 9:16.
+- **Aperçus de lien générés au build**, texte seul (≈ 50 Ko) : pas de dépendance réseau, léger pour WhatsApp.
+- **Dates relatives calculées dans le navigateur** : les pages sont pré-générées, un « il y a 3 h » calculé au build resterait figé.
+- **Recherche côté serveur** (`?q=`) : prête à journaliser les recherches en phase 2.
 
-## Known limitations
+## Limites connues
 
-- Thumbnails come from `picsum.photos` (random placeholders).
-- `publishedAt`, `views`, `likes` are display strings, not real numbers/dates.
-- UI copy is English only; the FR/WO language button and search are not wired yet.
-- Beta signup stores the email in `localStorage` only — **no one receives it**.
+- Contenu d'exemple uniquement tant que `add-video` n'a pas été lancé.
+- oEmbed ne donne ni date de publication ni nombre de vues : on affiche la date d'ajout (vues réelles en phase 3 via l'API YouTube).
+- Pas encore d'envoi de liens, de votes ni de base de données (phase 2).
 
-## Next steps (suggested order)
-
-1. **Real content source** — decide where videos come from (manual curation in a CMS vs. ingestion from
-   YouTube/TikTok APIs). Implement it behind `lib/data.ts`; add real `embedId`s and thumbnails.
-2. **Beta signup endpoint** — server action + storage (or a form service), so the landing page collects emails for real.
-3. **i18n FR / Wolof** — the audience's languages; context bullets are the content that most needs translating.
-4. **Search** over titles, creators and context labels.
-5. **Accounts** — saved videos and history (unlocks `/app/profile`).
-6. **Tests + CI** — Playwright smoke tests on the main routes, lint/typecheck/build on every PR.
+Feuille de route complète : voir le PRD « Kebetube v0.2 : vidéos, tendances et partage ».
