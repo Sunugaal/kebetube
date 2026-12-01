@@ -282,6 +282,8 @@ export async function submitVideo(input: {
   category: Category;
   trendSlug?: string;
   note?: string;
+  /** Used only when the platform gives no title. */
+  title?: string;
   deviceHash: string;
 }): Promise<Video> {
   if (!isDatabaseConfigured()) {
@@ -326,7 +328,7 @@ export async function submitVideo(input: {
         resolved.platform,
         resolved.sourceId,
         resolved.url,
-        resolved.title,
+        (resolved.untitled && input.title) || resolved.title,
         resolved.creatorName,
         resolved.creatorUrl ?? null,
         thumbnailUrl,
@@ -360,6 +362,8 @@ export async function upsertIngestedVideo(input: {
   category: Category;
   trendSlugs?: string[];
   note?: string;
+  /** Written by a curator: wins over the platform's title. */
+  title?: string;
   status?: VideoStatus;
   moderationScore?: number;
   moderationReason?: string;
@@ -376,7 +380,7 @@ export async function upsertIngestedVideo(input: {
 
   const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
   // Only a suggestion for a collected video (no status, no trend given).
-  const suggested = input.status || input.trendSlugs ? null : suggestTrend(resolved.title, await getTrends());
+  const suggested = input.status || input.trendSlugs ? null : suggestTrend(input.title ?? resolved.title, await getTrends());
   const pool = getPool();
   const client = await pool.connect();
   try {
@@ -385,7 +389,7 @@ export async function upsertIngestedVideo(input: {
       `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, 'pending'), $12, $13)
        ON CONFLICT (id) DO UPDATE SET
-         title = CASE WHEN $14 THEN videos.title ELSE EXCLUDED.title END,
+         title = CASE WHEN $14 AND NOT $15 THEN videos.title ELSE EXCLUDED.title END,
          creator_name = CASE WHEN $14 THEN videos.creator_name ELSE EXCLUDED.creator_name END,
          creator_url = COALESCE(EXCLUDED.creator_url, videos.creator_url),
          thumbnail_url = CASE WHEN $14 THEN videos.thumbnail_url ELSE EXCLUDED.thumbnail_url END,
@@ -400,7 +404,7 @@ export async function upsertIngestedVideo(input: {
         resolved.platform,
         resolved.sourceId,
         resolved.url,
-        resolved.title,
+        input.title ?? resolved.title,
         resolved.creatorName,
         resolved.creatorUrl ?? null,
         thumbnailUrl,
@@ -410,6 +414,7 @@ export async function upsertIngestedVideo(input: {
         input.moderationScore ?? null,
         input.moderationReason ?? null,
         resolved.incomplete,
+        input.title !== undefined,
       ],
     );
     // On creation only: a link a curator removed must not come back with the next collection.

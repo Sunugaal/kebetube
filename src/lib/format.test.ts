@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalize, relativeTime, slugify } from './format';
+import { cleanTitle, normalize, relativeTime, slugify } from './format';
 
 describe('relativeTime', () => {
   const now = new Date('2026-11-30T12:00:00Z');
@@ -20,5 +20,17 @@ describe('normalize / slugify', () => {
   });
   it('fabrique des slugs', () => {
     expect(slugify('Ngoné famille Sénégalaise')).toBe('ngone-famille-senegalaise');
+  });
+});
+
+describe('cleanTitle', () => {
+  it('nettoie un titre saisi', () => {
+    expect(cleanTitle('  Le pas\n de   sabar 🇸🇳 ')).toBe('Le pas de sabar 🇸🇳');
+  });
+
+  it('refuse l’inutilisable', () => {
+    for (const bad of [undefined, 3, '', 'ab', 'x'.repeat(141), 'Voir https://spam.example', 'www.spam.example gratuit']) {
+      expect(cleanTitle(bad)).toBeUndefined();
+    }
   });
 });

@@ -40,6 +40,16 @@ export function relativeTime(iso: string, now: Date = new Date()): string {
 }
 
 /** Lower-case, accent-free form used to compare search terms ("Sénégal" → "senegal"). */
+/** Title typed by a person: one clean line, 3 to 140 characters, no link. Undefined when unusable. */
+export function cleanTitle(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const title = value
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return title.length >= 3 && title.length <= 140 && !/https?:|www\./i.test(title) ? title : undefined;
+}
+
 export function normalize(text: string): string {
   return text
     .toLowerCase()
