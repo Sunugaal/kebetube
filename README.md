@@ -2,91 +2,95 @@
 
 Les vidéos YouTube et TikTok qui font parler le Sénégal et la diaspora, regroupées par **tendance**, avec le **contexte** culturel, et faciles à **partager sur WhatsApp**.
 
-> Statut : **phase 1** du PRD v0.2 (catalogue, tendances, partage, recherche simple).
-> Les 12 vidéos et 5 tendances livrées sont des **exemples** sans source réelle : à remplacer avec `npm run add-video`.
+> Statut : **phase 2 déployée** (PostgreSQL, stockage S3/Garage pour les miniatures TikTok, propositions publiques, réactions, signalements, carte statut WhatsApp et API d'ingestion n8n).
+> Les données de départ sont des exemples (`ex-*`) destinés à être remplacés via le studio curateur ou `/app/proposer`.
 
-## Lancer
+## Lancer en local
+
+### Mode rapide (sans base de données)
 
 ```bash
 npm install
-npm run dev        # http://localhost:3000
+npm run dev        # http://localhost:3000 (repli sur src/data/*.json)
 ```
+
+### Mode complet (Next.js + PostgreSQL 17)
+
+```bash
+cp .env.example .env
+docker compose up -d --build
+```
+
+Node ≥ 22.18 recommandé (l'image Docker de production utilise `node:22-alpine`).
 
 | Script | Rôle |
 | --- | --- |
 | `npm run dev` | Serveur de développement |
-| `npm run build` / `npm start` | Build de production (pages pré-générées) |
+| `npm run build` / `npm start` | Build et serveur de production (*standalone*) |
 | `npm test` | Tests unitaires (Vitest) |
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
-| `npm run add-video -- <lien> …` | Ajoute une vidéo au catalogue (voir plus bas) |
+| `npm run add-video -- <lien> …` | Ajoute une vidéo au jeu JSON initial (`src/data/videos.json`) |
 
-Node ≥ 22.18 (le script `add-video` est exécuté directement en TypeScript par Node).
-
-## Ajouter du contenu
-
-**Une vidéo** (YouTube ou TikTok, liens courts acceptés) :
-
-```bash
-npm run add-video -- "https://www.tiktok.com/@compte/video/123…" --tendance challenge-sabar --categorie culture
-```
-
-- Titre, auteur et miniature sont remplis via **oEmbed** (gratuit, sans clé).
-- `--tendance` peut être répété ; `--categorie` ∈ `musique, humour, culture, societe, sport, religion` ; `--note "…"` facultatif.
-- Pour TikTok, la miniature est téléchargée dans `public/thumbnails/` (les URL de miniatures TikTok expirent).
-- Committer `src/data/videos.json` (et `public/thumbnails/`) : le redéploiement publie la vidéo.
-
-**Une tendance** : ajouter un objet dans `src/data/trends.json` (`slug`, `title`, `summary`, 2 à 4 points de `context`, `hashtags`, `status` = `montante | au-pic | retombee`, `category`, dates ISO). Le contexte s'écrit **par tendance**, pas par vidéo.
-
-Pour retirer les exemples : supprimer les entrées `ex-*` de `videos.json` et les tendances d'exemple, puis retirer `picsum.photos` de `next.config.ts`.
-
-## Routes
+## Fonctionnalités & Routes
 
 | Route | Contenu |
 | --- | --- |
 | `/` | Page de présentation |
 | `/app` | Tendances du moment + dernières vidéos filtrables |
-| `/app/tendances`, `/app/tendances/[slug]` | Tendances ; page d'une tendance (contexte, hashtags, vidéos, partage) |
-| `/app/video/[id]` | Lecteur YouTube/TikTok, tendance(s) liée(s), « À voir aussi », partage |
+| `/app/tendances`, `/app/tendances/[slug]` | Tendances ; page d'une tendance (contexte, hashtags, vidéos, partage, réactions, carte statut) |
+| `/app/video/[id]` | Lecteur YouTube/TikTok au toucher, tendance(s) liée(s), réactions, signalement, partage |
 | `/app/recherche?q=` | Recherche sans accents ni casse (titres, créateurs, hashtags, contexte) |
 | `/app/createurs` | Créateurs présents dans le catalogue |
+| `/app/proposer` | Formulaire public pour soumettre une vidéo (mise en file `pending` pour validation) |
+| `/api/card/trend/[slug]?download=1` | Carte verticale PNG (1080×1920) prête pour les statuts WhatsApp |
+| `/api/thumbnails/[key]` | Diffusion des miniatures TikTok mises en cache dans Garage S3 |
+| `/api/ingest/video`, `/api/ingest/video/[id]` | API protégée par clé (`KEBETUBE_API_KEY`) pour l'ingestion et la modération n8n |
+| `/api/health` | Vérification de santé (app + connexion PostgreSQL) |
 
 ## Déploiement (Coolify)
 
-Le dépôt contient un `Dockerfile` (sortie Next.js *standalone*) et un `docker-compose.yml`.
+Le dépôt contient un `Dockerfile` (sortie Next.js *standalone*) et un `docker-compose.yml` pour le dev local.
 
-1. Dans Coolify : nouvelle ressource depuis ce dépôt GitHub, build pack **Dockerfile** (ou Docker Compose).
-2. Variable de build **`SITE_URL`** = l'URL publique (ex. `https://kebetube.dakhine.tech`). Elle sert aux aperçus WhatsApp : sans elle, les images d'aperçu pointent vers `localhost`.
-3. Port exposé : `3000`.
+1. **Application Next.js** : build pack **Dockerfile**, port exposé `3000`, healthcheck sur `/` ou `/api/health` (`127.0.0.1:3000`).
+2. **Variable de build** : `SITE_URL` = URL publique (ex. `https://kebetube.dakhine.tech`), intégrée au build pour les aperçus Open Graph WhatsApp.
+3. **Services compagnons (Phase 2)** :
+   - **PostgreSQL** (`DATABASE_URL`) : le schéma (`trends`, `videos`, `video_trends`, `reactions`, `reports`, `search_logs`) est créé automatiquement de manière idempotente au démarrage (`src/lib/db.ts`).
+   - **Garage S3** (`S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`) : stocke de manière persistante les miniatures TikTok.
+   - **NocoDB** : back-office no-code connecté à PostgreSQL pour créer les tendances et valider les vidéos.
+   - **n8n** (`N8N_MODERATION_WEBHOOK_URL`, `N8N_WEBHOOK_SECRET`) : notifications curateurs et modération.
 
-En local : `docker compose up --build`. Postgres et n8n rejoindront le compose en phase 2.
+Voir [`.env.example`](.env.example) pour la liste complète des variables d'environnement.
 
 ## Structure
 
-```
+```text
 src/
-  app/            routes (composants serveur par défaut)
-  components/     UI ; client : VideoPlayer, ShareButtons, FeedFilters, RelativeTime, BottomNav
-  lib/data.ts     ← seul endroit qui lit les données (JSON aujourd'hui, Postgres en phase 2)
-  lib/embed.ts    reconnaissance des liens YouTube/TikTok, URLs de lecteur et d'oEmbed
-  lib/format.ts   libellés FR, dates relatives, normalisation pour la recherche
-  lib/og.tsx      image d'aperçu (Open Graph) des vidéos et tendances
-  data/           videos.json, trends.json
+  app/            routes pages + API routes
+  components/     UI ; client : VideoPlayer, ShareButtons, FeedFilters, ReactionBar, SubmitVideoForm…
+  lib/
+    data.ts       seul endroit qui lit/écrit les données (Postgres si DATABASE_URL, sinon JSON)
+    db.ts         pool Postgres, schéma idempotent et import initial
+    storage.ts    client S3/Garage pour les miniatures TikTok
+    embed.ts      reconnaissance des liens YouTube/TikTok, URLs de lecteur et d'oEmbed
+    oembed.ts     résolution des liens courts et métadonnées oEmbed
+    format.ts     libellés FR, dates relatives, normalisation pour la recherche
+    og.tsx        images Open Graph (1200×630) et cartes statut WhatsApp (1080×1920)
+  data/           videos.json, trends.json (jeu initial)
 scripts/add-video.ts
 ```
 
-## Décisions
+## Décisions techniques
 
-- **Couche de données unique (`lib/data.ts`)**, déjà asynchrone : le passage à Postgres (phase 2) ne touche que ce fichier.
-- **Contexte par tendance** : 5 à 10 textes par semaine pour les curateurs, au lieu d'un par vidéo.
+- **Couche de données unique (`src/lib/data.ts`)** : bascule transparente JSON ↔ PostgreSQL sans toucher aux composants de page.
+- **Contexte par tendance** : les curateurs rédigent le contexte culturel par tendance (5 à 10 par semaine) plutôt que par vidéo.
 - **Lecteur chargé au toucher** (miniature d'abord) : économie de données mobiles, pas de cookies YouTube/TikTok avant lecture. TikTok s'affiche en 9:16.
-- **Aperçus de lien générés au build**, texte seul (≈ 50 Ko) : pas de dépendance réseau, léger pour WhatsApp.
-- **Dates relatives calculées dans le navigateur** : les pages sont pré-générées, un « il y a 3 h » calculé au build resterait figé.
-- **Recherche côté serveur** (`?q=`) : prête à journaliser les recherches en phase 2.
+- **Aperçus WhatsApp légers** : images Open Graph générées à la volée, texte seul (sans dépendance réseau externe, < 150 Ko).
+- **Confidentialité sans compte** : aucun stockage d'IP en clair ; cookie technique haché côté serveur (`kt_did`) pour limiter les doublons et le spam.
 
-## Limites connues
+## Contribuer (Open-Source)
 
-- Contenu d'exemple uniquement tant que `add-video` n'a pas été lancé.
-- oEmbed ne donne ni date de publication ni nombre de vues : on affiche la date d'ajout (vues réelles en phase 3 via l'API YouTube).
-- Pas encore d'envoi de liens, de votes ni de base de données (phase 2).
+Les contributions externes (code, UI mobile, recherche wolof, tests, signalements de bugs) sont les bienvenues ! Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour installer le projet, comprendre les règles d'architecture et soumettre une Pull Request.
 
-Feuille de route complète : [`docs/PRD.md`](docs/PRD.md) (version figée ; la version vivante est le document Claude Docs du projet) et [`docs/sources-de-depart.md`](docs/sources-de-depart.md).
+Pour les agents IA intervenant sur le dépôt : voir [`CLAUDE.md`](CLAUDE.md) et [`AGENTS.md`](AGENTS.md).
+
+Feuille de route complète : [`docs/PRD.md`](docs/PRD.md) et [`docs/sources-de-depart.md`](docs/sources-de-depart.md).
