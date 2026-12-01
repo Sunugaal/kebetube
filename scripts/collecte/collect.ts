@@ -29,6 +29,8 @@ interface Sources {
   maxPerChannel: number;
   maxPerTopic: number;
   reservedDirect: number;
+  minRatio: number;
+  minViews: number;
   channels: Channel[];
   media: Feed[];
   googleTrends: Feed;
