@@ -7,12 +7,13 @@ import { CATEGORY_LABELS } from '@/lib/format';
 import type { Category, Trend } from '@/types';
 
 interface SubmitVideoFormProps {
+  initialUrl: string;
   trends: Trend[];
   turnstile: { siteKey: string; action: string } | null;
 }
 
-export default function SubmitVideoForm({ trends, turnstile }: SubmitVideoFormProps) {
-  const [url, setUrl] = useState('');
+export default function SubmitVideoForm({ initialUrl, trends, turnstile }: SubmitVideoFormProps) {
+  const [url, setUrl] = useState(initialUrl);
   const [category, setCategory] = useState<Category>('culture');
   const [trendSlug, setTrendSlug] = useState('');
   const [title, setTitle] = useState('');

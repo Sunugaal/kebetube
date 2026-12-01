@@ -22,6 +22,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Kebetube | Les tendances du Sénégal, avec le contexte",
   description: "Les vidéos YouTube et TikTok qui font parler le Sénégal et la diaspora, expliquées.",
+  appleWebApp: { capable: true, title: "Kebetube" },
+  icons: { icon: "/favicon.ico", apple: "/icons/icon-192.png" },
   openGraph: { siteName: "Kebetube", locale: "fr_SN", type: "website" },
 };
 
