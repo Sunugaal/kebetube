@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import TrendCard from '@/components/TrendCard';
 import { getTrends, getVideos } from '@/lib/data';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Tendances | Kebetube' };
 
 export default async function TrendsPage() {

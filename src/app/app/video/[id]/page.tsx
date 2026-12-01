@@ -4,19 +4,18 @@ import Link from 'next/link';
 import Image from 'next/image';
 import ContextCard from '@/components/ContextCard';
 import ContextBadge from '@/components/ContextBadge';
+import ReactionBar from '@/components/ReactionBar';
 import RelativeTime from '@/components/RelativeTime';
 import PlatformBadge from '@/components/PlatformBadge';
 import ShareButtons from '@/components/ShareButtons';
 import VideoPlayer from '@/components/VideoPlayer';
-import { getRelatedVideos, getTrendsBySlugs, getVideo, getVideos } from '@/lib/data';
+import { getReactionCounts, getRelatedVideos, getTrendsBySlugs, getVideo } from '@/lib/data';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
   params: Promise<{ id: string }>;
-}
-
-export async function generateStaticParams() {
-  return (await getVideos()).map((v) => ({ id: v.id }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -37,7 +36,11 @@ export default async function VideoPage({ params }: PageProps) {
   const video = await getVideo(id);
   if (!video) notFound();
 
-  const [trends, related] = await Promise.all([getTrendsBySlugs(video.trendSlugs), getRelatedVideos(video)]);
+  const [trends, related, reactions] = await Promise.all([
+    getTrendsBySlugs(video.trendSlugs),
+    getRelatedVideos(video),
+    getReactionCounts('video', video.id),
+  ]);
   const hashtags = [...new Set(trends.flatMap((t) => t.hashtags))];
 
   return (
@@ -69,8 +72,9 @@ export default async function VideoPage({ params }: PageProps) {
           )}
         </p>
 
-        <div className="mb-6">
+        <div className="mb-4">
           <ShareButtons path={`/app/video/${video.id}`} title={video.title} hashtags={hashtags} />
+          <ReactionBar targetType="video" targetId={video.id} initialCounts={reactions} allowReport />
         </div>
 
         {video.note && <p className="mb-4 text-sm text-gray-700">{video.note}</p>}
@@ -91,7 +95,14 @@ export default async function VideoPage({ params }: PageProps) {
               {related.map((r) => (
                 <Link key={r.id} href={`/app/video/${r.id}`} className="block">
                   <div className="relative mb-2 aspect-video overflow-hidden rounded-lg bg-gray-100">
-                    <Image src={r.thumbnailUrl} alt="" fill sizes="(max-width: 448px) 50vw, 220px" className="object-cover" />
+                    <Image
+                      src={r.thumbnailUrl}
+                      alt=""
+                      fill
+                      unoptimized={r.thumbnailUrl.startsWith('/api/')}
+                      sizes="(max-width: 448px) 50vw, 220px"
+                      className="object-cover"
+                    />
                     <PlatformBadge platform={r.platform} className="absolute bottom-1 left-1" />
                   </div>
                   <div className="line-clamp-2 text-xs font-bold">{r.title}</div>

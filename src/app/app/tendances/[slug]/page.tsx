@@ -1,18 +1,17 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import ContextCard from '@/components/ContextCard';
+import ReactionBar from '@/components/ReactionBar';
 import RelativeTime from '@/components/RelativeTime';
 import ShareButtons from '@/components/ShareButtons';
 import VideoCard from '@/components/VideoCard';
-import { getTrend, getTrends, getVideosForTrend } from '@/lib/data';
+import { getReactionCounts, getTrend, getVideosForTrend } from '@/lib/data';
 import { CATEGORY_LABELS, STATUS_LABELS } from '@/lib/format';
+
+export const dynamic = 'force-dynamic';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
-}
-
-export async function generateStaticParams() {
-  return (await getTrends()).map((t) => ({ slug: t.slug }));
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -31,7 +30,10 @@ export default async function TrendPage({ params }: PageProps) {
   const { slug } = await params;
   const trend = await getTrend(slug);
   if (!trend) notFound();
-  const videos = await getVideosForTrend(slug);
+  const [videos, reactions] = await Promise.all([
+    getVideosForTrend(slug),
+    getReactionCounts('trend', slug),
+  ]);
 
   return (
     <div className="mx-auto max-w-md">
@@ -43,7 +45,13 @@ export default async function TrendPage({ params }: PageProps) {
         </div>
         <h1 className="mb-2 text-2xl font-bold leading-tight">{trend.title}</h1>
         <p className="mb-4 text-gray-700">{trend.summary}</p>
-        <ShareButtons path={`/app/tendances/${trend.slug}`} title={trend.title} hashtags={trend.hashtags} />
+        <ShareButtons
+          path={`/app/tendances/${trend.slug}`}
+          title={trend.title}
+          hashtags={trend.hashtags}
+          downloadCardUrl={`/api/card/trend/${trend.slug}?download=1`}
+        />
+        <ReactionBar targetType="trend" targetId={trend.slug} initialCounts={reactions} />
       </div>
       <div className="p-4">
         <ContextCard points={trend.context} hashtags={trend.hashtags} />

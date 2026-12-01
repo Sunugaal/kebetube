@@ -8,13 +8,21 @@ export default function PrivacyPage() {
       </Link>
       <h1 className="mb-6 text-3xl font-bold">Confidentialité</h1>
       <div className="space-y-4 text-gray-700">
-        <p>Dernière mise à jour : novembre 2026.</p>
-        <p>Kebetube ne demande aucun compte et ne collecte aucune donnée personnelle à ce stade.</p>
+        <p>Dernière mise à jour : décembre 2026.</p>
+        <p>Kebetube ne demande aucun compte utilisateur.</p>
+        <p>
+          Pour limiter le spam lors des propositions de vidéos, éviter les doubles réactions et gérer les signalements,
+          Kebetube utilise un identifiant technique anonyme haché côté serveur (cookie aléatoire <code>kt_did</code>).
+          Aucune adresse IP n’est stockée en clair.
+        </p>
+        <p>
+          Les recherches saisies dans la barre de recherche sont journalisées de façon anonyme afin d’identifier les
+          sujets manquants au catalogue.
+        </p>
         <p>
           Les vidéos sont intégrées depuis YouTube et TikTok. Leur lecteur n’est chargé que lorsque vous appuyez sur
           lecture ; à partir de là, ces plateformes peuvent déposer leurs propres cookies.
         </p>
-        <p>Cette page sera mise à jour avant l’ouverture des envois de vidéos et de la recherche enregistrée.</p>
       </div>
     </main>
   );

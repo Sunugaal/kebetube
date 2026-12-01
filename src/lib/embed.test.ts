@@ -82,4 +82,19 @@ describe('metaFromOEmbed', () => {
       thumbnailUrl: null,
     });
   });
+
+  it('garde l’auteur quand TikTok ne renvoie qu’une iframe (réponse réelle du 1er décembre 2026)', () => {
+    const html = '<iframe height="578" width="325" src="https://www.tiktok.com/player/v1/7713935784235142401?embed_from=oembed"></iframe>';
+    expect(metaFromOEmbed({ html }, url)).toEqual({
+      title: null,
+      creatorName: '@pulsesenegal',
+      creatorUrl: 'https://www.tiktok.com/@pulsesenegal',
+      thumbnailUrl: null,
+    });
+  });
+
+  it('décode une seule fois et ignore les codes invalides', () => {
+    const html = '<section>a &amp;lt; b &#x27; &#99999999;</section>';
+    expect(metaFromOEmbed({ html }, url).title).toBe("a &lt; b ' &#99999999;");
+  });
 });

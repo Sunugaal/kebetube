@@ -5,6 +5,8 @@ import { getTrends, getVideos } from '@/lib/data';
 import { CATEGORY_LABELS } from '@/lib/format';
 import type { Category } from '@/types';
 
+export const dynamic = 'force-dynamic';
+
 export default async function AppHome() {
   const [videos, trends] = await Promise.all([getVideos(), getTrends()]);
   const live = trends.filter((t) => t.status !== 'retombee');

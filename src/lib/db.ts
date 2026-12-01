@@ -1,0 +1,191 @@
+import { Pool } from 'pg';
+import trendsSeed from '@/data/trends.json';
+import videosSeed from '@/data/videos.json';
+
+declare global {
+  var __kebetubePool: Pool | undefined;
+  var __kebetubeSchemaPromise: Promise<void> | undefined;
+}
+
+export function isDatabaseConfigured(): boolean {
+  return Boolean(process.env.DATABASE_URL?.trim());
+}
+
+export function getPool(): Pool {
+  const connectionString = process.env.DATABASE_URL?.trim();
+  if (!connectionString) {
+    throw new Error('DATABASE_URL is not configured');
+  }
+  if (!globalThis.__kebetubePool) {
+    globalThis.__kebetubePool = new Pool({
+      connectionString,
+      max: 10,
+      idleTimeoutMillis: 30_000,
+    });
+  }
+  return globalThis.__kebetubePool;
+}
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS trends (
+  slug TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  context JSONB NOT NULL DEFAULT '[]'::jsonb,
+  hashtags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL CHECK (status IN ('montante', 'au-pic', 'retombee')),
+  category TEXT NOT NULL CHECK (category IN ('musique', 'humour', 'culture', 'societe', 'sport', 'religion')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  published BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS videos (
+  id TEXT PRIMARY KEY,
+  platform TEXT NOT NULL CHECK (platform IN ('youtube', 'tiktok')),
+  source_id TEXT,
+  url TEXT,
+  title TEXT NOT NULL,
+  creator_name TEXT NOT NULL,
+  creator_url TEXT,
+  thumbnail_url TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('musique', 'humour', 'culture', 'societe', 'sport', 'religion')),
+  added_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'pending', 'rejected', 'hidden')),
+  submitted_by_hash TEXT,
+  moderation_score INTEGER,
+  moderation_reason TEXT
+);
+
+CREATE TABLE IF NOT EXISTS video_trends (
+  video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+  trend_slug TEXT NOT NULL REFERENCES trends(slug) ON DELETE CASCADE,
+  PRIMARY KEY (video_id, trend_slug)
+);
+
+CREATE TABLE IF NOT EXISTS reactions (
+  id SERIAL PRIMARY KEY,
+  target_type TEXT NOT NULL CHECK (target_type IN ('trend', 'video')),
+  target_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('valide', 'polemique', 'deja_vu')),
+  device_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (target_type, target_id, device_hash)
+);
+
+CREATE TABLE IF NOT EXISTS reports (
+  id SERIAL PRIMARY KEY,
+  target_type TEXT NOT NULL CHECK (target_type IN ('trend', 'video')),
+  target_id TEXT NOT NULL,
+  reason TEXT NOT NULL DEFAULT '',
+  device_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (target_type, target_id, device_hash)
+);
+
+CREATE TABLE IF NOT EXISTS search_logs (
+  id SERIAL PRIMARY KEY,
+  query TEXT NOT NULL,
+  result_count INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_videos_status_added ON videos (status, added_at DESC);
+CREATE INDEX IF NOT EXISTS idx_video_trends_slug ON video_trends (trend_slug);
+CREATE INDEX IF NOT EXISTS idx_reactions_target ON reactions (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_type, target_id);
+`;
+
+async function seedInitialData(pool: Pool): Promise<void> {
+  const { rows } = await pool.query<{ trends_count: string; videos_count: string }>(
+    'SELECT (SELECT COUNT(*) FROM trends) AS trends_count, (SELECT COUNT(*) FROM videos) AS videos_count',
+  );
+  if (Number(rows[0]?.trends_count ?? 0) > 0 || Number(rows[0]?.videos_count ?? 0) > 0) {
+    return;
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const t of trendsSeed) {
+      await client.query(
+        `INSERT INTO trends (slug, title, summary, context, hashtags, status, category, started_at, updated_at, published)
+         VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9, TRUE)
+         ON CONFLICT (slug) DO NOTHING`,
+        [
+          t.slug,
+          t.title,
+          t.summary,
+          JSON.stringify(t.context),
+          JSON.stringify(t.hashtags),
+          t.status,
+          t.category,
+          t.startedAt,
+          t.updatedAt,
+        ],
+      );
+    }
+
+    for (const v of videosSeed as Array<{
+      id: string;
+      platform: string;
+      sourceId?: string;
+      url?: string;
+      title: string;
+      creatorName: string;
+      creatorUrl?: string;
+      thumbnailUrl: string;
+      category: string;
+      trendSlugs: string[];
+      addedAt: string;
+      note?: string;
+    }>) {
+      await client.query(
+        `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, added_at, note, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'published')
+         ON CONFLICT (id) DO NOTHING`,
+        [
+          v.id,
+          v.platform,
+          v.sourceId ?? null,
+          v.url ?? null,
+          v.title,
+          v.creatorName,
+          v.creatorUrl ?? null,
+          v.thumbnailUrl,
+          v.category,
+          v.addedAt,
+          v.note ?? null,
+        ],
+      );
+      for (const slug of v.trendSlugs ?? []) {
+        await client.query(
+          `INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+          [v.id, slug],
+        );
+      }
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function ensureSchema(): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  if (!globalThis.__kebetubeSchemaPromise) {
+    globalThis.__kebetubeSchemaPromise = (async () => {
+      const pool = getPool();
+      await pool.query(SCHEMA_SQL);
+      await seedInitialData(pool);
+    })().catch((err) => {
+      globalThis.__kebetubeSchemaPromise = undefined;
+      throw err;
+    });
+  }
+  return globalThis.__kebetubeSchemaPromise;
+}
