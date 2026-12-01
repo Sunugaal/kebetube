@@ -1,8 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { embedUrl } from '@/lib/embed';
+import { readPlayerMessage } from '@/lib/tiktok-player';
 import type { Platform } from '@/types';
 
 interface VideoPlayerProps {
@@ -19,14 +20,33 @@ interface VideoPlayerProps {
  */
 export default function VideoPlayer({ platform, title, thumbnailUrl, sourceId }: VideoPlayerProps) {
   const [playing, setPlaying] = useState(false);
+  const player = useRef<HTMLIFrameElement>(null);
+  const [missing, setMissing] = useState(false);
+
+  useEffect(() => {
+    if (!playing || platform !== 'tiktok') return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== player.current?.contentWindow) return;
+      if (readPlayerMessage(event.origin, event.data) === 'missing') setMissing(true);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [playing, platform]);
+
   const frame =
     platform === 'tiktok' ? 'mx-auto aspect-[9/16] h-[min(65vh,604px)]' : 'aspect-video w-full';
 
   return (
     <div className="bg-black">
+      {missing && (
+        <p role="status" className="bg-amber-50 p-3 text-center text-sm text-amber-900">
+          Cette vidéo n’est plus disponible sur TikTok.
+        </p>
+      )}
       <div className={`relative ${frame}`}>
         {playing && sourceId ? (
           <iframe
+            ref={player}
             className="absolute inset-0 h-full w-full"
             src={embedUrl(platform, sourceId)}
             title={title}
