@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import TikTokCheck from '@/components/TikTokCheck';
 import Turnstile from '@/components/Turnstile';
 import { parseVideoUrl } from '@/lib/embed';
 import { CATEGORY_LABELS } from '@/lib/format';
@@ -17,7 +18,12 @@ export default function SubmitVideoForm({ initialUrl, trends, turnstile }: Submi
   const [category, setCategory] = useState<Category>('culture');
   const [trendSlug, setTrendSlug] = useState('');
   const [title, setTitle] = useState('');
-  const isTikTok = parseVideoUrl(url)?.platform === 'tiktok';
+  const parsed = parseVideoUrl(url);
+  const isTikTok = parsed?.platform === 'tiktok';
+  const tiktokId = isTikTok ? parsed.sourceId : null; // null for a short link: nothing to load
+  const [missingId, setMissingId] = useState<string | null>(null);
+  const isMissing = tiktokId !== null && missingId === tiktokId;
+  const onMissing = useCallback((missing: boolean) => setMissingId(missing ? tiktokId : null), [tiktokId]);
   const [note, setNote] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
   const [token, setToken] = useState<string | null>(null);
@@ -75,6 +81,8 @@ export default function SubmitVideoForm({ initialUrl, trends, turnstile }: Submi
           className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-600"
         />
       </div>
+
+      {tiktokId && <TikTokCheck key={tiktokId} sourceId={tiktokId} onMissing={onMissing} />}
 
       {isTikTok && (
         <div>
@@ -169,7 +177,7 @@ export default function SubmitVideoForm({ initialUrl, trends, turnstile }: Submi
 
       <button
         type="submit"
-        disabled={submitting || (turnstile !== null && !token)}
+        disabled={submitting || isMissing || (turnstile !== null && !token)}
         className="w-full rounded-full bg-red-600 py-3 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
       >
         {submitting ? 'Vérification du lien…' : 'Proposer cette vidéo'}
