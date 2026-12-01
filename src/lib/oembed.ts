@@ -19,6 +19,8 @@ export interface ResolvedOEmbedVideo {
   rawThumbnailUrl: string;
   /** TikTok answered without its fields: title and thumbnail are placeholders for the curator. */
   incomplete: boolean;
+  /** The title is a placeholder: the platform gave none. */
+  untitled: boolean;
 }
 
 /** Preview image drawn by Kebetube itself, used when TikTok gives no thumbnail. */
@@ -63,5 +65,6 @@ export async function resolveVideoFromLink(inputUrl: string): Promise<ResolvedOE
     rawThumbnailUrl:
       platform === 'youtube' ? youtubeThumbnail(sourceId) : (meta.thumbnailUrl ?? generatedThumbnail(id)),
     incomplete: platform === 'tiktok' && (!meta.title || !meta.thumbnailUrl),
+    untitled: !meta.title,
   };
 }

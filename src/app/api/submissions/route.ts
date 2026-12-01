@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { submitVideo } from '@/lib/data';
 import { DEVICE_COOKIE_NAME, resolveDeviceIdentity } from '@/lib/device';
+import { cleanTitle } from '@/lib/format';
 import { notifyN8n } from '@/lib/n8n';
 import type { Category } from '@/types';
 
@@ -31,6 +32,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Catégorie invalide.' }, { status: 400 });
   }
 
+  const title = cleanTitle(body.title);
+  if (body.title && !title) {
+    return NextResponse.json({ error: 'Titre invalide : 3 à 140 caractères, sans lien.' }, { status: 400 });
+  }
+
   const { deviceHash, newCookieId } = resolveDeviceIdentity(req);
 
   try {
@@ -39,6 +45,7 @@ export async function POST(req: NextRequest) {
       category: category as Category,
       trendSlug: trendSlug || undefined,
       note: note || undefined,
+      title,
       deviceHash,
     });
 

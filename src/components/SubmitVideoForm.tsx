@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { parseVideoUrl } from '@/lib/embed';
 import { CATEGORY_LABELS } from '@/lib/format';
 import type { Category, Trend } from '@/types';
 
@@ -12,6 +13,8 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
   const [url, setUrl] = useState('');
   const [category, setCategory] = useState<Category>('culture');
   const [trendSlug, setTrendSlug] = useState('');
+  const [title, setTitle] = useState('');
+  const isTikTok = parseVideoUrl(url)?.platform === 'tiktok';
   const [note, setNote] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
   const [submitting, setSubmitting] = useState(false);
@@ -28,7 +31,7 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
       const res = await fetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, category, trendSlug: trendSlug || undefined, note: note || undefined, website }),
+        body: JSON.stringify({ url, category, trendSlug: trendSlug || undefined, note: note || undefined, title: (isTikTok && title.trim()) || undefined, website }),
       });
       const data = (await res.json()) as { error?: string; message?: string; video?: { title: string } };
       if (!res.ok) {
@@ -40,6 +43,7 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
         message: data.message || 'Merci ! Ta proposition sera relue avant publication.',
       });
       setUrl('');
+      setTitle('');
       setNote('');
     } catch {
       setError('Erreur réseau, réessaie dans un instant.');
@@ -64,6 +68,27 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
           className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-600"
         />
       </div>
+
+      {isTikTok && (
+        <div>
+          <label htmlFor="video-title" className="mb-1 block text-sm font-bold text-gray-900">
+            Titre de la vidéo (optionnel)
+          </label>
+          <input
+            id="video-title"
+            type="text"
+            minLength={3}
+            maxLength={140}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            aria-describedby="video-title-help"
+            className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-600"
+          />
+          <p id="video-title-help" className="mt-1 text-xs text-gray-600">
+            TikTok ne nous donne pas toujours le titre. Recopie la légende ou décris la vidéo.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
