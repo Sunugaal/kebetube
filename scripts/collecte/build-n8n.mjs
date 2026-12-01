@@ -1,0 +1,120 @@
+/**
+ * Generate n8n/kebetube-collecte.json from core.mjs and sources.json, so the workflow and the
+ * tested code cannot drift. Run `npm run collecte:n8n` after any change; a test checks it.
+ */
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+export const OUTPUT = new URL('../../n8n/kebetube-collecte.json', import.meta.url);
+
+export function buildWorkflow() {
+  const sources = JSON.parse(read('./sources.json'));
+  const channels = sources.channels.filter((c) => c.enabled && c.channelId);
+  const feeds = [
+    ...channels.map((c) => ({
+      kind: 'youtube',
+      name: c.name,
+      category: c.category,
+      mode: c.mode,
+      url: `https://www.youtube.com/feeds/videos.xml?channel_id=${c.channelId}`,
+    })),
+    ...sources.media.map((m) => ({ kind: 'media', ...m })),
+    { kind: 'google-trends', ...sources.googleTrends },
+  ];
+  const { lookbackHours, maxVideos, maxPerChannel } = sources;
+
+  const sourcesCode = `const feeds = ${JSON.stringify(feeds, null, 2)};\nreturn feeds.map((json) => ({ json }));\n`;
+  const selectCode =
+    read('./core.mjs').replace(/^export /gm, '') +
+    `
+const feeds = $('Sources').all().map((i) => i.json);
+const videos = [];
+const signals = [];
+$input.all().forEach((item, index) => {
+  const feed = feeds[item.pairedItem?.item ?? index];
+  const xml = item.json.data;
+  if (!feed || typeof xml !== 'string') return; // flux en panne : on continue sans lui
+  if (feed.kind === 'youtube') {
+    videos.push(...parseYouTubeFeed(xml).map((v) => ({ ...v, channel: feed.name, category: feed.category, mode: feed.mode })));
+  } else {
+    signals.push(...parseRssFeed(xml).map((s) => ({ ...s, source: feed.name, kind: feed.kind })));
+  }
+});
+if (videos.length === 0) throw new Error('Aucune vidéo lue : flux RSS YouTube en panne ?');
+const candidates = selectCandidates({ videos, signals, now: new Date(), ...${JSON.stringify({ lookbackHours, maxVideos, maxPerChannel })} });
+return candidates.map((c) => ({ json: toIngestPayload(c) }));
+`;
+
+  const node = (id, name, type, typeVersion, x, parameters, extra = {}) => ({
+    id,
+    name,
+    type: `n8n-nodes-base.${type}`,
+    typeVersion,
+    position: [x, 0],
+    parameters,
+    ...extra,
+  });
+
+  return {
+    name: 'kebetube-collecte',
+    nodes: [
+      node('horaire', '11 h et 18 h (Dakar)', 'scheduleTrigger', 1.2, 0, {
+        rule: { interval: [{ field: 'cronExpression', expression: '0 11,18 * * *' }] },
+      }),
+      node('sources', 'Sources', 'code', 2, 220, { jsCode: sourcesCode }),
+      node(
+        'flux',
+        'Lire les flux',
+        'httpRequest',
+        4.2,
+        440,
+        {
+          url: '={{ $json.url }}',
+          sendHeaders: true,
+          headerParameters: { parameters: [{ name: 'User-Agent', value: 'KebetubeCollecte/1.0' }] },
+          options: {
+            timeout: 20000,
+            batching: { batch: { batchSize: 5, batchInterval: 1000 } },
+            response: { response: { responseFormat: 'text', outputPropertyName: 'data' } },
+          },
+        },
+        { onError: 'continueRegularOutput' },
+      ),
+      node('tri', 'Trier', 'code', 2, 660, { jsCode: selectCode }),
+      node(
+        'envoi',
+        'Proposer à Kebetube',
+        'httpRequest',
+        4.2,
+        880,
+        {
+          method: 'POST',
+          url: 'https://VOTRE-INSTANCE/api/ingest/video',
+          authentication: 'genericCredentialType',
+          genericAuthType: 'httpHeaderAuth',
+          sendBody: true,
+          specifyBody: 'json',
+          jsonBody: '={{ JSON.stringify($json) }}',
+          options: { timeout: 30000, batching: { batch: { batchSize: 1, batchInterval: 1500 } } },
+        },
+        { onError: 'continueRegularOutput' },
+      ),
+    ],
+    connections: {
+      '11 h et 18 h (Dakar)': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
+      Sources: { main: [[{ node: 'Lire les flux', type: 'main', index: 0 }]] },
+      'Lire les flux': { main: [[{ node: 'Trier', type: 'main', index: 0 }]] },
+      Trier: { main: [[{ node: 'Proposer à Kebetube', type: 'main', index: 0 }]] },
+    },
+    settings: { executionOrder: 'v1', timezone: 'Africa/Dakar' },
+    active: false,
+  };
+}
+
+export const serialize = (workflow) => JSON.stringify(workflow, null, 2) + '\n';
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  writeFileSync(OUTPUT, serialize(buildWorkflow()));
+  console.log('✓ n8n/kebetube-collecte.json');
+}

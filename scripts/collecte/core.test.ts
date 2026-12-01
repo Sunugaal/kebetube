@@ -1,0 +1,139 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { OUTPUT, buildWorkflow, serialize } from './build-n8n.mjs';
+import {
+  confirmedTopics,
+  isExcluded,
+  keywords,
+  parseRssFeed,
+  parseYouTubeFeed,
+  selectCandidates,
+  sharedKeywords,
+  toIngestPayload,
+} from './core.mjs';
+
+const now = new Date('2026-12-01T10:00:00Z');
+const at = (hoursAgo: number) => new Date(now.getTime() - hoursAgo * 3_600_000).toISOString();
+const video = (over: Record<string, unknown> = {}) => ({
+  id: 'abcdefghijk',
+  url: 'https://www.youtube.com/watch?v=abcdefghijk',
+  title: 'Ada Fass terrasse Balla Gaye 2',
+  publishedAt: at(2),
+  views: 10,
+  channel: 'Chaîne A',
+  category: 'sport',
+  mode: 'corrobore',
+  ...over,
+});
+const signal = (title: string, source = 'Média', hoursAgo = 3) => ({ title, url: '', publishedAt: at(hoursAgo), source, kind: 'media' });
+const select = (videos: ReturnType<typeof video>[], signals: ReturnType<typeof signal>[] = []) =>
+  selectCandidates({ videos, signals, now, lookbackHours: 18, maxVideos: 15, maxPerChannel: 3 });
+
+describe('lecture des flux', () => {
+  it('lit un flux YouTube et ignore les entrées sans identifiant valide', () => {
+    const xml = `<feed><entry><yt:videoId>FPz7tMCy8S4</yt:videoId><title>Ada &amp; Fass</title><published>2026-11-30T17:46:04+00:00</published><media:statistics views="2392"/></entry><entry><yt:videoId>x</yt:videoId><title>t</title><published>2026-11-30T17:46:04+00:00</published></entry></feed>`;
+    expect(parseYouTubeFeed(xml)).toEqual([
+      { id: 'FPz7tMCy8S4', url: 'https://www.youtube.com/watch?v=FPz7tMCy8S4', title: 'Ada & Fass', publishedAt: '2026-11-30T17:46:04.000Z', views: 2392 },
+    ]);
+  });
+
+  it('lit un flux RSS (CDATA, Google Trends) et écarte les dates invalides', () => {
+    const xml = `<item><title><![CDATA[L'arène & Co]]></title><link>https://a/b</link><pubDate>Tue, 01 Dec 2026 09:39:58 +0000</pubDate><ht:approx_traffic>100+</ht:approx_traffic></item><item><title>x</title><pubDate>hier</pubDate></item>`;
+    expect(parseRssFeed(xml)).toEqual([
+      { title: "L'arène & Co", url: 'https://a/b', publishedAt: '2026-12-01T09:39:58.000Z', traffic: '100+' },
+    ]);
+  });
+
+  it('renvoie une liste vide pour une page d’erreur', () => {
+    expect(parseYouTubeFeed('<html>404</html>')).toEqual([]);
+    expect(parseRssFeed('')).toEqual([]);
+  });
+});
+
+describe('sujets', () => {
+  it('retire accents, mots-outils et nombres', () => {
+    expect(keywords('Les 314 Lionceaux du Sénégal au Mondial U17')).toEqual(['lionceaux', 'mondial', 'u17']);
+  });
+
+  it('demande deux mots communs', () => {
+    expect(sharedKeywords('Ada Fass gagne', 'La victoire d’Ada Fass')).toEqual(['ada', 'fass']);
+    expect(sharedKeywords('Ada Fass gagne', 'Ada Ndiaye chante')).toEqual([]);
+    expect(sharedKeywords('Les dessous des millions de FCFA', 'Les millions de FCFA')).toEqual([]);
+  });
+
+  it('écarte politique et faits divers, sans écarter la mémoire de Thiaroye', () => {
+    expect(isExcluded('L’arrivée de SONKO à la cérémonie')).toBe(true);
+    expect(isExcluded('Massacre de Thiaroye : 82 ans après')).toBe(false);
+  });
+});
+
+describe('selectCandidates', () => {
+  it('écarte une vidéo généraliste non confirmée, garde une chaîne directe', () => {
+    expect(select([video()])).toEqual([]);
+    expect(select([video({ mode: 'direct' })])).toHaveLength(1);
+  });
+
+  it('confirme par un média ou une autre chaîne, jamais par la chaîne elle-même', () => {
+    expect(select([video()], [signal('Lutte : Ada Fass bat Balla Gaye 2')])[0].confirmedBy).toEqual(['Média']);
+    expect(select([video(), video({ channel: 'Chaîne B' })])).toHaveLength(2);
+    expect(select([video(), video({ id: 'bbbbbbbbbbb' })])).toEqual([]);
+  });
+
+  it('ignore les vidéos et les signaux trop anciens', () => {
+    expect(select([video({ publishedAt: at(30), mode: 'direct' })])).toEqual([]);
+    expect(select([video()], [signal('Ada Fass bat Balla Gaye 2', 'Média', 72)])).toEqual([]);
+  });
+
+  it('limite par chaîne et classe par nombre de confirmations', () => {
+    const many = Array.from({ length: 6 }, (_, i) => video({ id: `aaaaaaaaaa${i}`, mode: 'direct', title: `Clip numero${i}`, views: i }));
+    expect(select(many).map((v) => v.views)).toEqual([5, 4, 3]);
+    const ranked = select([video({ mode: 'direct', title: 'Clip', views: 999, channel: 'B' }), video()], [signal('Ada Fass bat Balla Gaye')]);
+    expect(ranked[0].channel).toBe('Chaîne A');
+  });
+
+  it('passe en religion les grands événements religieux', () => {
+    expect(select([video({ mode: 'direct', title: 'Gamou : la ferveur' })])[0].category).toBe('religion');
+  });
+});
+
+it('confirmedTopics regroupe les sujets portés par deux sources', () => {
+  const topics = confirmedTopics({
+    videos: [video()],
+    signals: [signal('Ada Fass bat Balla Gaye 2'), signal('Un sujet isolé quelconque', 'Autre')],
+    now,
+    lookbackHours: 18,
+  });
+  expect(topics).toHaveLength(1);
+  expect(topics[0].sources).toEqual(['Chaîne A', 'Média']);
+});
+
+it('toIngestPayload ne fixe jamais de statut', () => {
+  const [candidate] = select([video()], [signal('Ada Fass bat Balla Gaye 2')]);
+  const payload = toIngestPayload(candidate);
+  expect(Object.keys(payload).sort()).toEqual(['category', 'moderationReason', 'url']);
+  expect(payload.moderationReason).toContain('Média');
+});
+
+describe('workflow n8n', () => {
+  it('est à jour (sinon : npm run collecte:n8n)', () => {
+    expect(readFileSync(OUTPUT, 'utf8')).toBe(serialize(buildWorkflow()));
+  });
+
+  it('exécute le nœud « Trier » comme n8n', () => {
+    const nodes = buildWorkflow().nodes;
+    const code = (name: string) => nodes.find((n) => n.name === name)?.parameters.jsCode as string;
+    const feeds = new Function(code('Sources'))() as { json: { kind: string } }[];
+    const entry = `<entry><yt:videoId>FPz7tMCy8S4</yt:videoId><title>Ada Fass et Balla Gaye</title><published>${new Date().toISOString()}</published></entry>`;
+    const item = `<item><title>Ada Fass bat Balla Gaye</title><pubDate>${new Date().toUTCString()}</pubDate></item>`;
+    const responses = feeds.map((f, i) => ({
+      json: i === 1 ? { error: 'timeout' } : { data: f.json.kind === 'youtube' ? entry : item },
+      pairedItem: { item: i },
+    }));
+    const run = new Function('$', '$input', code('Trier'));
+    const out = run(() => ({ all: () => feeds }), { all: () => responses }) as { json: Record<string, string> }[];
+    expect(out.length).toBeGreaterThan(0);
+    expect(out[0].json.url).toBe('https://www.youtube.com/watch?v=FPz7tMCy8S4');
+    expect(out[0].json.status).toBeUndefined();
+    expect(() => run(() => ({ all: () => feeds }), { all: () => [] })).toThrow('panne');
+  });
+});

@@ -1,0 +1,169 @@
+{
+  "name": "kebetube-collecte",
+  "nodes": [
+    {
+      "id": "horaire",
+      "name": "11 h et 18 h (Dakar)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11,18 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sources",
+      "name": "Sources",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const feeds = [\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"Senegal7\",\n    \"category\": \"societe\",\n    \"mode\": \"corrobore\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UC5eVGjO4ITJA1KM_tva_OSQ\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"RTS\",\n    \"category\": \"societe\",\n    \"mode\": \"corrobore\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UC3Pwur55-OPFYDN_xg6JR_w\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"Tele Senegal\",\n    \"category\": \"societe\",\n    \"mode\": \"corrobore\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UCfwCPzdT1i87xWYh1P3suTw\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"GTV SÉNÉGAL\",\n    \"category\": \"societe\",\n    \"mode\": \"corrobore\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UCtLYFnVYZk8UVPDAwjy5TdA\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"NSTV SENEGAL\",\n    \"category\": \"societe\",\n    \"mode\": \"corrobore\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UC9fwaBx3BzFjB0sBRrATtlw\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"Marodi TV\",\n    \"category\": \"culture\",\n    \"mode\": \"direct\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UCqe0sSESmaQbLFdTExctQLA\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"wiwsport\",\n    \"category\": \"sport\",\n    \"mode\": \"direct\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UCHn5YpOue63hcWMtICpYnKA\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"Lutte TV\",\n    \"category\": \"sport\",\n    \"mode\": \"direct\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UCMSWUqbO7d5nx0Qd9JZghbA\"\n  },\n  {\n    \"kind\": \"youtube\",\n    \"name\": \"FSF TV\",\n    \"category\": \"sport\",\n    \"mode\": \"direct\",\n    \"url\": \"https://www.youtube.com/feeds/videos.xml?channel_id=UCBnBRS_fdrIQFxW6w2BiG1g\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"Seneweb\",\n    \"url\": \"https://www.seneweb.com/feed\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"Senego\",\n    \"url\": \"https://senego.com/feed\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"Dakaractu\",\n    \"url\": \"https://www.dakaractu.com/xml/syndication.rss\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"SeneNews\",\n    \"url\": \"https://www.senenews.com/feed\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"wiwsport.com\",\n    \"url\": \"https://wiwsport.com/feed/\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"Leral\",\n    \"url\": \"https://www.leral.net/xml/syndication.rss\"\n  },\n  {\n    \"kind\": \"media\",\n    \"name\": \"Le Quotidien\",\n    \"url\": \"https://lequotidien.sn/feed/\"\n  },\n  {\n    \"kind\": \"google-trends\",\n    \"name\": \"Google Trends SN\",\n    \"url\": \"https://trends.google.com/trending/rss?geo=SN\"\n  }\n];\nreturn feeds.map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "flux",
+      "name": "Lire les flux",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "KebetubeCollecte/1.0"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 5,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "tri",
+      "name": "Trier",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "/**\n * Automatic collection (phase 3): pure functions, no network and no dependency.\n *\n * Shared by the CLI (collect.ts) and by the n8n Code node: build-n8n.mjs copies this file into\n * the workflow with the `export` keywords removed. So: no import here, plain JavaScript only.\n */\n\nconst STOPWORDS = new Set(\n  ('les des aux ces mes tes nos vos est son mon ton lui ils ont ses ans jour jours face bien feu apres choc dessous defi ' +\n    'arrive arrives arrivee derniers derniere premier premiere premiers premieres 1er million millions milliard milliards ' +\n    'fcfa cfa franc francs anniversaire ndiaye diop fall gueye faye sow commemoration grand grande ' +\n    'alors apres aussi avant avec avoir cette ceux chez comme comment contre dans depuis deux direct donc dont elle ' +\n    'elles encore entre episode etait etre fait faire fois hier ici info jour journal leur leurs live mais meme moins ' +\n    'mardi lundi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril juin juillet aout septembre ' +\n    'octobre novembre decembre nous nouveau nouvelle officiel officielle ont par pas plus pour pourquoi quand que quel ' +\n    'quelle qui quoi revue saison sans selon senegal senegalais senegalaise senegalaises serie ses sont sous suivez sur ' +\n    'the titres tous tout toute tres trois une video vient voici vostfr vous votre vs xibaar ' +\n    'afrique dakar equipe match nationale national president presse').split(' '),\n);\n\n/** V1 editorial charter: political conflict, crime news and private scandals stay out. */\nconst EXCLUDED = new Set(\n  ('sonko diomaye macky pastef apr fdr assemblee depute deputes ministre ministres gouvernement opposition election ' +\n    'elections electoral dissolution decret lfr fmi budget politique politiques parquet tribunal procureur justice ' +\n    'meurtre meurtrier assassinat assassine viol violee poignarde tue tuee cadavre meurt deces drogue cocaine crack arrete arrestation ' +\n    'interpelle interpellations naufrage migrants pirogue barca barsakh mort morte suicide scandale homosexuel ' +\n    'homosexuels sextape').split(' '),\n);\n\nconst RELIGION = new Set('gamou magal ziarra tabaski korite tamkharit ramadan serigne khalif mosquee touba tivaouane'.split(' '));\n\n/** Lower case, no accents, words only. */\nfunction normalizeText(text) {\n  return String(text)\n    .normalize('NFD')\n    .replace(/[̀-ͯ]/g, '')\n    .toLowerCase()\n    .replace(/[^a-z0-9]+/g, ' ')\n    .trim();\n}\n\n/** Significant words of a title (u17 and can survive; stopwords and plain numbers do not). */\nfunction keywords(text) {\n  const words = normalizeText(text)\n    .split(' ')\n    .filter((w) => (w.length >= 3 || /^\\d[a-z]$/.test(w)) && !/^\\d+$/.test(w) && !STOPWORDS.has(w));\n  return [...new Set(words)];\n}\n\nfunction isExcluded(text) {\n  return normalizeText(text).split(' ').some((w) => EXCLUDED.has(w));\n}\n\nfunction decode(value) {\n  const codePoint = (n) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '');\n  return value\n    .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, '$1')\n    .replace(/&#x([0-9a-f]+);/gi, (_, h) => codePoint(parseInt(h, 16)))\n    .replace(/&#(\\d+);/g, (_, d) => codePoint(Number(d)))\n    .replace(/&lt;/g, '<')\n    .replace(/&gt;/g, '>')\n    .replace(/&quot;/g, '\"')\n    .replace(/&apos;/g, \"'\")\n    .replace(/&amp;/g, '&')\n    .trim();\n}\n\nfunction tag(block, name) {\n  const m = block.match(new RegExp(`<${name}(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)</${name}>`));\n  return m ? decode(m[1]) : '';\n}\n\nfunction isoDate(value) {\n  const d = new Date(value);\n  return Number.isNaN(d.getTime()) ? null : d.toISOString();\n}\n\n/** YouTube channel feed (Atom). */\nfunction parseYouTubeFeed(xml) {\n  return [...String(xml).matchAll(/<entry>([\\s\\S]*?)<\\/entry>/g)]\n    .map(([, e]) => {\n      const id = tag(e, 'yt:videoId');\n      return {\n        id,\n        url: `https://www.youtube.com/watch?v=${id}`,\n        title: tag(e, 'title'),\n        publishedAt: isoDate(tag(e, 'published')),\n        views: Number(e.match(/<media:statistics views=\"(\\d+)\"/)?.[1] ?? 0),\n      };\n    })\n    .filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id) && v.title && v.publishedAt);\n}\n\n/** RSS 2.0: Senegalese media and Google Trends. */\nfunction parseRssFeed(xml) {\n  return [...String(xml).matchAll(/<item\\b[^>]*>([\\s\\S]*?)<\\/item>/g)]\n    .map(([, item]) => ({\n      title: tag(item, 'title'),\n      url: tag(item, 'link'),\n      publishedAt: isoDate(tag(item, 'pubDate')),\n      traffic: tag(item, 'ht:approx_traffic') || undefined,\n    }))\n    .filter((i) => i.title && i.publishedAt);\n}\n\nfunction isRecent(publishedAt, now, hours) {\n  const age = now.getTime() - new Date(publishedAt).getTime();\n  return age >= -3_600_000 && age <= hours * 3_600_000;\n}\n\n/** Two titles are about the same subject when they share at least two significant words. */\nfunction sharedKeywords(a, b) {\n  const other = new Set(keywords(b));\n  const shared = keywords(a).filter((w) => other.has(w));\n  return shared.length >= 2 ? shared : [];\n}\n\n/**\n * Pick the videos worth a curator's time.\n *\n * videos:  [{ ...parseYouTubeFeed item, channel, category, mode }]\n * signals: [{ ...parseRssFeed item, source, kind: 'media' | 'google-trends' }]\n *\n * mode \"direct\" (series, music, sport channels): kept as is, corroboration only raises the rank.\n * mode \"corrobore\" (general news channels): kept only if a media, Google Trends or another channel\n * carries the same subject. Everything is sent as a proposal: a human publishes.\n */\nfunction selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel }) {\n  const recentVideos = videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours) && !isExcluded(v.title));\n  const recentSignals = signals.filter((s) => isRecent(s.publishedAt, now, 48) && !isExcluded(s.title));\n\n  const ranked = recentVideos\n    .map((video) => {\n      const sources = new Map();\n      const note = (name, shared) => {\n        if (shared.length > 0 && !sources.has(name)) sources.set(name, shared);\n      };\n      for (const s of recentSignals) note(s.source, sharedKeywords(video.title, s.title));\n      for (const v of recentVideos) {\n        if (v.channel !== video.channel) note(v.channel, sharedKeywords(video.title, v.title));\n      }\n      const words = normalizeText(video.title).split(' ');\n      return {\n        ...video,\n        category: words.some((w) => RELIGION.has(w)) ? 'religion' : video.category,\n        confirmedBy: [...sources.keys()],\n        topic: [...new Set([...sources.values()].flat())].slice(0, 4),\n      };\n    })\n    .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0)\n    .sort((a, b) => b.confirmedBy.length - a.confirmedBy.length || b.views - a.views);\n\n  const perChannel = new Map();\n  const kept = [];\n  for (const v of ranked) {\n    const count = perChannel.get(v.channel) ?? 0;\n    if (count >= maxPerChannel || kept.length >= maxVideos) continue;\n    perChannel.set(v.channel, count + 1);\n    kept.push(v);\n  }\n  return kept;\n}\n\n/** Subjects carried by at least two different sources, for the curators' morning review. */\nfunction confirmedTopics({ videos, signals, now, lookbackHours, limit = 10 }) {\n  const items = [\n    ...videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours)).map((v) => ({ title: v.title, source: v.channel })),\n    ...signals.filter((s) => isRecent(s.publishedAt, now, 48)).map((s) => ({ title: s.title, source: s.source })),\n  ].filter((i) => !isExcluded(i.title));\n\n  const pairs = new Map();\n  for (const item of items) {\n    const words = keywords(item.title).sort();\n    for (let i = 0; i < words.length; i++) {\n      for (let j = i + 1; j < words.length; j++) {\n        const key = `${words[i]} ${words[j]}`;\n        const entry = pairs.get(key) ?? { words: [words[i], words[j]], sources: new Set(), titles: [] };\n        entry.sources.add(item.source);\n        entry.titles.push(item.title);\n        pairs.set(key, entry);\n      }\n    }\n  }\n\n  const topics = [];\n  const ranked = [...pairs.values()]\n    .filter((p) => p.sources.size >= 2)\n    .sort((a, b) => b.sources.size - a.sources.size || b.titles.length - a.titles.length);\n  for (const p of ranked) {\n    // A pair sharing a title with a stronger subject is the same subject worded differently.\n    if (topics.some((t) => t.titles.some((title) => p.titles.includes(title)))) continue;\n    topics.push({ words: p.words, sources: [...p.sources], titles: [...new Set(p.titles)] });\n    if (topics.length >= limit) break;\n  }\n  return topics;\n}\n\n/**\n * Body for POST /api/ingest/video. `status` is left out on purpose: a new video is created as\n * \"pending\" and a video a curator already handled keeps its status.\n */\nfunction toIngestPayload(candidate) {\n  const reason =\n    candidate.confirmedBy.length > 0\n      ? `Collecte auto (${candidate.channel}) : sujet « ${candidate.topic.join(' ')} » aussi chez ${candidate.confirmedBy.slice(0, 4).join(', ')}`\n      : `Collecte auto (${candidate.channel})`;\n  return { url: candidate.url, category: candidate.category, moderationReason: reason.slice(0, 300) };\n}\n\nconst feeds = $('Sources').all().map((i) => i.json);\nconst videos = [];\nconst signals = [];\n$input.all().forEach((item, index) => {\n  const feed = feeds[item.pairedItem?.item ?? index];\n  const xml = item.json.data;\n  if (!feed || typeof xml !== 'string') return; // flux en panne : on continue sans lui\n  if (feed.kind === 'youtube') {\n    videos.push(...parseYouTubeFeed(xml).map((v) => ({ ...v, channel: feed.name, category: feed.category, mode: feed.mode })));\n  } else {\n    signals.push(...parseRssFeed(xml).map((s) => ({ ...s, source: feed.name, kind: feed.kind })));\n  }\n});\nif (videos.length === 0) throw new Error('Aucune vidéo lue : flux RSS YouTube en panne ?');\nconst candidates = selectCandidates({ videos, signals, now: new Date(), ...{\"lookbackHours\":18,\"maxVideos\":15,\"maxPerChannel\":3} });\nreturn candidates.map((c) => ({ json: toIngestPayload(c) }));\n"
+      }
+    },
+    {
+      "id": "envoi",
+      "name": "Proposer à Kebetube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://VOTRE-INSTANCE/api/ingest/video",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "11 h et 18 h (Dakar)": {
+      "main": [
+        [
+          {
+            "node": "Sources",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sources": {
+      "main": [
+        [
+          {
+            "node": "Lire les flux",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les flux": {
+      "main": [
+        [
+          {
+            "node": "Trier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trier": {
+      "main": [
+        [
+          {
+            "node": "Proposer à Kebetube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Dakar"
+  },
+  "active": false
+}

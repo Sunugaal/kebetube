@@ -21,13 +21,13 @@ export async function POST(req: NextRequest) {
 
   const url = typeof body.url === 'string' ? body.url.trim() : '';
   const category = typeof body.category === 'string' ? body.category.trim() : '';
-  const status = typeof body.status === 'string' ? body.status.trim() : 'pending';
+  const status = typeof body.status === 'string' ? body.status.trim() : undefined;
   const trendSlugs = Array.isArray(body.trendSlugs) ? body.trendSlugs.map(String) : undefined;
   const note = typeof body.note === 'string' ? body.note.trim() : undefined;
   const moderationScore = typeof body.moderationScore === 'number' ? body.moderationScore : undefined;
   const moderationReason = typeof body.moderationReason === 'string' ? body.moderationReason.trim() : undefined;
 
-  if (!url || !VALID_CATEGORIES.includes(category as Category) || !VALID_STATUSES.includes(status as VideoStatus)) {
+  if (!url || !VALID_CATEGORIES.includes(category as Category) || (status !== undefined && !VALID_STATUSES.includes(status as VideoStatus))) {
     return NextResponse.json({ error: 'Paramètres invalides.' }, { status: 400 });
   }
 
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
       category: category as Category,
       trendSlugs,
       note,
-      status: status as VideoStatus,
+      status: status as VideoStatus | undefined,
       moderationScore,
       moderationReason,
     });

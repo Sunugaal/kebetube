@@ -1,0 +1,302 @@
+{
+  "lookbackHours": 18,
+  "maxVideos": 15,
+  "maxPerChannel": 3,
+  "channels": [
+    {
+      "name": "Senegal7",
+      "handle": "@Senegal7tv",
+      "channelId": "UC5eVGjO4ITJA1KM_tva_OSQ",
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "RTS",
+      "handle": "@rts-radiotelevisionsenegalaise",
+      "channelId": "UC3Pwur55-OPFYDN_xg6JR_w",
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "Allô Sénégal",
+      "handle": "@AllôSenegalTV",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "Tele Senegal",
+      "handle": "@TeleSenegalTv",
+      "channelId": "UCfwCPzdT1i87xWYh1P3suTw",
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "Senegal Buz221 TV",
+      "handle": "@SenegalBuzz221Tv",
+      "channelId": null,
+      "category": "culture",
+      "mode": "corrobore",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "The Vibe Sénégal",
+      "handle": "@thevibe.sénégal",
+      "channelId": null,
+      "category": "musique",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "SKY TEAM SENEGAL",
+      "handle": "@SKYTEAMSENEGAL",
+      "channelId": null,
+      "category": "culture",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "SENEGAL MUSIC LIVE",
+      "handle": "@sen_music_live",
+      "channelId": null,
+      "category": "musique",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "DD Records Sénégal",
+      "handle": "@ddrecordssenegal3389",
+      "channelId": null,
+      "category": "musique",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "Sweet Senegal",
+      "handle": "@SweetSenegal",
+      "channelId": null,
+      "category": "culture",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "Les délires du Sénégal",
+      "handle": "@Lesdéliresdusenegal-uf3pf",
+      "channelId": null,
+      "category": "humour",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "Senegal Scout",
+      "handle": "@SenegalFootballScout",
+      "channelId": null,
+      "category": "sport",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "SENEGAL HUMOUR TV",
+      "handle": "@Senegaltv91",
+      "channelId": null,
+      "category": "humour",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": false
+    },
+    {
+      "name": "Senegal daily",
+      "handle": "@Senegaldaily",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "5M TV SÉNÉGAL",
+      "handle": "@5MTVSENEGAL",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "GTV SÉNÉGAL",
+      "handle": "@GtvSn",
+      "channelId": "UCtLYFnVYZk8UVPDAwjy5TdA",
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": true
+    },
+    {
+      "name": "ABS TV SÉNÉGAL",
+      "handle": "@abstvSenegal",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "NSTV SENEGAL",
+      "handle": "@NSTVSENEGAL",
+      "channelId": "UC9fwaBx3BzFjB0sBRrATtlw",
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": true
+    },
+    {
+      "name": "MEDIA SENEGAL TV HD",
+      "handle": "@mediasenegal",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "INFO 24 SENEGAL PRO",
+      "handle": "@i24senegalpro",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "Teranga Senegal TS TV",
+      "handle": "@terangasenegaltstv1088",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "NGTV Sénégal",
+      "handle": "@ngtvsenegal",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "GALAXY TV SENEGAL",
+      "handle": "@GALAXYTVSENEGAL",
+      "channelId": null,
+      "category": "societe",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "ML Senegal",
+      "handle": "@mlsenegal3783",
+      "channelId": null,
+      "category": "musique",
+      "mode": "direct",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "Diamzo Senegal infos",
+      "handle": "@Diamzosenegalinfos1",
+      "channelId": null,
+      "category": "sport",
+      "mode": "corrobore",
+      "priority": 2,
+      "enabled": false
+    },
+    {
+      "name": "Marodi TV",
+      "handle": "@maroditvprod",
+      "channelId": "UCqe0sSESmaQbLFdTExctQLA",
+      "category": "culture",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "wiwsport",
+      "handle": "@wiwsport",
+      "channelId": "UCHn5YpOue63hcWMtICpYnKA",
+      "category": "sport",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "Lutte TV",
+      "handle": "@LutteTV",
+      "channelId": "UCMSWUqbO7d5nx0Qd9JZghbA",
+      "category": "sport",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "FSF TV",
+      "handle": "@fsfofficielle",
+      "channelId": "UCBnBRS_fdrIQFxW6w2BiG1g",
+      "category": "sport",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": true
+    }
+  ],
+  "media": [
+    {
+      "name": "Seneweb",
+      "url": "https://www.seneweb.com/feed"
+    },
+    {
+      "name": "Senego",
+      "url": "https://senego.com/feed"
+    },
+    {
+      "name": "Dakaractu",
+      "url": "https://www.dakaractu.com/xml/syndication.rss"
+    },
+    {
+      "name": "SeneNews",
+      "url": "https://www.senenews.com/feed"
+    },
+    {
+      "name": "wiwsport.com",
+      "url": "https://wiwsport.com/feed/"
+    },
+    {
+      "name": "Leral",
+      "url": "https://www.leral.net/xml/syndication.rss"
+    },
+    {
+      "name": "Le Quotidien",
+      "url": "https://lequotidien.sn/feed/"
+    }
+  ],
+  "googleTrends": {
+    "name": "Google Trends SN",
+    "url": "https://trends.google.com/trending/rss?geo=SN"
+  }
+}
