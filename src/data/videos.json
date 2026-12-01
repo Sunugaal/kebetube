@@ -1,144 +1,347 @@
 [
   {
-    "id": "ex-1",
-    "platform": "tiktok",
-    "title": "Le pas de sabar que tout le monde reprend",
-    "creatorName": "Danseuse de Pikine",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe1/640/360",
+    "id": "yt-DkJrxGjpIxM",
+    "platform": "youtube",
+    "sourceId": "DkJrxGjpIxM",
+    "url": "https://www.youtube.com/watch?v=DkJrxGjpIxM",
+    "title": "Série - Jeux de dames - Saison 2 - Episode 37 - VOSTFR",
+    "creatorName": "Marodi TV Sénégal",
+    "creatorUrl": "https://www.youtube.com/@maroditvprod",
+    "thumbnailUrl": "https://i.ytimg.com/vi/DkJrxGjpIxM/hqdefault.jpg",
     "category": "culture",
     "trendSlugs": [
-      "challenge-sabar"
+      "jeux-de-dames"
     ],
-    "addedAt": "2026-11-30T08:00:00.000Z"
+    "addedAt": "2026-11-30T18:00:10.000Z"
   },
   {
-    "id": "ex-2",
+    "id": "yt-WLt1rwMXTOU",
     "platform": "youtube",
-    "title": "Challenge sabar : les meilleures reprises de la diaspora",
-    "creatorName": "Galsen Compil",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe2/640/360",
+    "sourceId": "WLt1rwMXTOU",
+    "url": "https://www.youtube.com/watch?v=WLt1rwMXTOU",
+    "title": "Série - Jeux de dames - Saison 2 - Episode 36 - VOSTFR",
+    "creatorName": "Marodi TV Sénégal",
+    "creatorUrl": "https://www.youtube.com/@maroditvprod",
+    "thumbnailUrl": "https://i.ytimg.com/vi/WLt1rwMXTOU/hqdefault.jpg",
     "category": "culture",
     "trendSlugs": [
-      "challenge-sabar"
+      "jeux-de-dames"
     ],
-    "addedAt": "2026-11-30T05:00:00.000Z"
+    "addedAt": "2026-11-27T18:30:20.000Z"
   },
   {
-    "id": "ex-3",
+    "id": "yt-9cDDx3E1f7I",
     "platform": "youtube",
-    "title": "Nouveau clip : les sens cachés expliqués",
-    "creatorName": "Music Insider",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe3/640/360",
-    "category": "musique",
+    "sourceId": "9cDDx3E1f7I",
+    "url": "https://www.youtube.com/watch?v=9cDDx3E1f7I",
+    "title": "Série - Jeux de dames - Saison 2 - Episode 34 - VOSTFR",
+    "creatorName": "Marodi TV Sénégal",
+    "creatorUrl": "https://www.youtube.com/@maroditvprod",
+    "thumbnailUrl": "https://i.ytimg.com/vi/9cDDx3E1f7I/hqdefault.jpg",
+    "category": "culture",
     "trendSlugs": [
-      "nouveau-son-mbalax"
+      "jeux-de-dames"
     ],
-    "addedAt": "2026-11-29T14:00:00.000Z"
+    "addedAt": "2026-11-23T18:00:00.000Z"
   },
   {
-    "id": "ex-4",
-    "platform": "tiktok",
-    "title": "J’ai appris le refrain en 24 h",
-    "creatorName": "Fan de mbalax",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe4/640/360",
-    "category": "musique",
-    "trendSlugs": [
-      "nouveau-son-mbalax"
-    ],
-    "addedAt": "2026-11-29T08:00:00.000Z"
-  },
-  {
-    "id": "ex-5",
+    "id": "yt-NuXVjert1_w",
     "platform": "youtube",
-    "title": "Comprendre les rythmes du mbalax",
-    "creatorName": "Rhythm Lab",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe5/640/360",
-    "category": "musique",
+    "sourceId": "NuXVjert1_w",
+    "url": "https://www.youtube.com/watch?v=NuXVjert1_w",
+    "title": "Série - Jeux de dames - Episode 37 - Bande annonce",
+    "creatorName": "Marodi TV Sénégal",
+    "creatorUrl": "https://www.youtube.com/@maroditvprod",
+    "thumbnailUrl": "https://i.ytimg.com/vi/NuXVjert1_w/hqdefault.jpg",
+    "category": "culture",
     "trendSlugs": [
-      "nouveau-son-mbalax"
+      "jeux-de-dames"
     ],
-    "addedAt": "2026-11-28T08:00:00.000Z"
+    "addedAt": "2026-11-29T12:49:53.000Z"
   },
   {
-    "id": "ex-6",
+    "id": "yt-oGBQEgoRgjQ",
     "platform": "youtube",
-    "title": "Résumé du match des Lions",
-    "creatorName": "Foot 221",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe6/640/360",
+    "sourceId": "oGBQEgoRgjQ",
+    "url": "https://www.youtube.com/watch?v=oGBQEgoRgjQ",
+    "title": "🏆 Victoire d'Ada Fass face à Balla Gaye 2 : revivez le combat !",
+    "creatorName": "CANAL+ Sport Afrique",
+    "creatorUrl": "https://www.youtube.com/@canalplussportafr",
+    "thumbnailUrl": "https://i.ytimg.com/vi/oGBQEgoRgjQ/hqdefault.jpg",
     "category": "sport",
     "trendSlugs": [
-      "lions-football"
+      "ada-fass-balla-gaye-2"
     ],
-    "addedAt": "2026-11-27T22:00:00.000Z"
+    "addedAt": "2026-11-29T19:52:00.000Z"
   },
   {
-    "id": "ex-7",
-    "platform": "tiktok",
-    "title": "La réaction des supporters à Dakar",
-    "creatorName": "Supporter Gaïndé",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe7/640/360",
+    "id": "yt-FPz7tMCy8S4",
+    "platform": "youtube",
+    "sourceId": "FPz7tMCy8S4",
+    "url": "https://www.youtube.com/watch?v=FPz7tMCy8S4",
+    "title": "🤼 Ada Fass fait tomber le Lion ! #wiwsport",
+    "creatorName": "wiwsport",
+    "creatorUrl": "https://www.youtube.com/@wiwsport",
+    "thumbnailUrl": "https://i.ytimg.com/vi/FPz7tMCy8S4/hqdefault.jpg",
     "category": "sport",
     "trendSlugs": [
-      "lions-football"
+      "ada-fass-balla-gaye-2"
     ],
-    "addedAt": "2026-11-27T20:00:00.000Z"
+    "addedAt": "2026-11-30T16:47:15.000Z"
   },
   {
-    "id": "ex-8",
+    "id": "yt-YR5Zhjc6-fo",
     "platform": "youtube",
-    "title": "Sketch : une journée en car rapide",
-    "creatorName": "Galsen Comedy",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe8/640/360",
-    "category": "humour",
+    "sourceId": "YR5Zhjc6-fo",
+    "url": "https://www.youtube.com/watch?v=YR5Zhjc6-fo",
+    "title": "Les premières images d’Ada Fass au lendemain de sa victoire sur Balla Gaye 2",
+    "creatorName": "Lutte TV",
+    "creatorUrl": "https://www.youtube.com/@LutteTV",
+    "thumbnailUrl": "https://i.ytimg.com/vi/YR5Zhjc6-fo/hqdefault.jpg",
+    "category": "sport",
     "trendSlugs": [
-      "embouteillages-dakar"
+      "ada-fass-balla-gaye-2"
     ],
-    "addedAt": "2026-11-22T02:00:00.000Z"
+    "addedAt": "2026-11-30T19:31:57.000Z"
   },
   {
-    "id": "ex-9",
-    "platform": "tiktok",
-    "title": "Quand le chauffeur dit « dafa jot »",
-    "creatorName": "City Life",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe9/640/360",
-    "category": "humour",
-    "trendSlugs": [
-      "embouteillages-dakar"
-    ],
-    "addedAt": "2026-11-21T16:00:00.000Z"
-  },
-  {
-    "id": "ex-10",
+    "id": "yt-YV9kMCtNpl8",
     "platform": "youtube",
-    "title": "Cinq proverbes wolof à connaître",
-    "creatorName": "Language Daily",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe10/640/360",
-    "category": "culture",
+    "sourceId": "YV9kMCtNpl8",
+    "url": "https://www.youtube.com/watch?v=YV9kMCtNpl8",
+    "title": "🛑Le Débrief - Balla Gaye 2 vs Ada Fass : forces, faiblesses, rapidité et temps forts du combat",
+    "creatorName": "Lutte TV",
+    "creatorUrl": "https://www.youtube.com/@LutteTV",
+    "thumbnailUrl": "https://i.ytimg.com/vi/YV9kMCtNpl8/hqdefault.jpg",
+    "category": "sport",
     "trendSlugs": [
-      "proverbes-wolof"
+      "ada-fass-balla-gaye-2"
     ],
-    "addedAt": "2026-11-30T02:00:00.000Z"
+    "addedAt": "2026-11-30T22:55:54.000Z"
   },
   {
-    "id": "ex-11",
+    "id": "yt--6Lj-PpdvtQ",
     "platform": "youtube",
-    "title": "Ce proverbe que ma grand-mère répète",
-    "creatorName": "Racines",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe11/640/360",
-    "category": "culture",
+    "sourceId": "-6Lj-PpdvtQ",
+    "url": "https://www.youtube.com/watch?v=-6Lj-PpdvtQ",
+    "title": "Grand Combat: Balla Gaye vs Ada Fass - Journée Albourakh Évents",
+    "creatorName": "Lutte TV",
+    "creatorUrl": "https://www.youtube.com/@LutteTV",
+    "thumbnailUrl": "https://i.ytimg.com/vi/-6Lj-PpdvtQ/hqdefault.jpg",
+    "category": "sport",
     "trendSlugs": [
-      "proverbes-wolof"
+      "ada-fass-balla-gaye-2"
     ],
-    "addedAt": "2026-11-29T04:00:00.000Z"
+    "addedAt": "2026-11-29T19:27:29.000Z"
   },
   {
-    "id": "ex-12",
+    "id": "yt-OLmZE6d-JsM",
     "platform": "youtube",
-    "title": "L’histoire de l’île de Gorée",
-    "creatorName": "History Focus",
-    "thumbnailUrl": "https://picsum.photos/seed/kebe12/640/360",
-    "category": "culture",
-    "trendSlugs": [],
-    "addedAt": "2026-11-17T22:00:00.000Z"
+    "sourceId": "OLmZE6d-JsM",
+    "url": "https://www.youtube.com/watch?v=OLmZE6d-JsM",
+    "title": "LIVE Combat Balla Gaye 2 vs Ada Fass",
+    "creatorName": "wiwsport",
+    "creatorUrl": "https://www.youtube.com/@wiwsport",
+    "thumbnailUrl": "https://i.ytimg.com/vi/OLmZE6d-JsM/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "ada-fass-balla-gaye-2"
+    ],
+    "addedAt": "2026-11-29T20:59:13.000Z"
+  },
+  {
+    "id": "yt-eug2-7GVWQA",
+    "platform": "youtube",
+    "sourceId": "eug2-7GVWQA",
+    "url": "https://www.youtube.com/watch?v=eug2-7GVWQA",
+    "title": "Le Sénégal désigné vainqueur de la CAN 2025 : quelles réactions à Dakar ? • FRANCE 24",
+    "creatorName": "FRANCE 24",
+    "creatorUrl": "https://www.youtube.com/@FRANCE24",
+    "thumbnailUrl": "https://i.ytimg.com/vi/eug2-7GVWQA/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "deuxieme-etoile-tas"
+    ],
+    "addedAt": "2026-11-24T18:05:35.000Z"
+  },
+  {
+    "id": "yt-flhbufKggac",
+    "platform": "youtube",
+    "sourceId": "flhbufKggac",
+    "url": "https://www.youtube.com/watch?v=flhbufKggac",
+    "title": "CAN-2025 : \"C'est une décision que nous pensons juste\", dit sur France 24 la Fédération sénégalaise",
+    "creatorName": "FRANCE 24",
+    "creatorUrl": "https://www.youtube.com/@FRANCE24",
+    "thumbnailUrl": "https://i.ytimg.com/vi/flhbufKggac/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "deuxieme-etoile-tas"
+    ],
+    "addedAt": "2026-11-24T18:35:50.000Z"
+  },
+  {
+    "id": "yt-1zQ0TSrApbQ",
+    "platform": "youtube",
+    "sourceId": "1zQ0TSrApbQ",
+    "url": "https://www.youtube.com/watch?v=1zQ0TSrApbQ",
+    "title": "CAN 2025 : Le Sénégal récupère son titre, le Maroc conteste la décision",
+    "creatorName": "TV5MONDE Info",
+    "creatorUrl": "https://www.youtube.com/@TV5MONDEInfo",
+    "thumbnailUrl": "https://i.ytimg.com/vi/1zQ0TSrApbQ/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "deuxieme-etoile-tas"
+    ],
+    "addedAt": "2026-11-24T17:10:35.000Z"
+  },
+  {
+    "id": "yt-4u1jIkQcKGM",
+    "platform": "youtube",
+    "sourceId": "4u1jIkQcKGM",
+    "url": "https://www.youtube.com/watch?v=4u1jIkQcKGM",
+    "title": "CAN 2025 : « Le TAS a rendu une décision logique juridiquement et juste sportivement » • RFI",
+    "creatorName": "RFI",
+    "creatorUrl": "https://www.youtube.com/@RFI_Fr",
+    "thumbnailUrl": "https://i.ytimg.com/vi/4u1jIkQcKGM/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "deuxieme-etoile-tas"
+    ],
+    "addedAt": "2026-11-25T10:00:09.000Z"
+  },
+  {
+    "id": "yt-cfoh3NDrayc",
+    "platform": "youtube",
+    "sourceId": "cfoh3NDrayc",
+    "url": "https://www.youtube.com/watch?v=cfoh3NDrayc",
+    "title": "CAN BEACH SOCCER - SÉNÉGAL VS GHANA - SAMEDI 28 NOVEMBRE 2026",
+    "creatorName": "RTS2 Sénégal",
+    "creatorUrl": "https://www.youtube.com/@RTS2S%C3%A9n%C3%A9gal-x1s",
+    "thumbnailUrl": "https://i.ytimg.com/vi/cfoh3NDrayc/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "can-beach-soccer-saly"
+    ],
+    "addedAt": "2026-11-28T19:46:52.000Z"
+  },
+  {
+    "id": "yt-FWSK5OxMrxc",
+    "platform": "youtube",
+    "sourceId": "FWSK5OxMrxc",
+    "url": "https://www.youtube.com/watch?v=FWSK5OxMrxc",
+    "title": "⚽ Can beachsoccer 2026 : du spectacle et des surprises ! #wiwsport",
+    "creatorName": "wiwsport",
+    "creatorUrl": "https://www.youtube.com/@wiwsport",
+    "thumbnailUrl": "https://i.ytimg.com/vi/FWSK5OxMrxc/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "can-beach-soccer-saly"
+    ],
+    "addedAt": "2026-11-30T15:43:30.000Z"
+  },
+  {
+    "id": "yt-jbBQiLW9lic",
+    "platform": "youtube",
+    "sourceId": "jbBQiLW9lic",
+    "url": "https://www.youtube.com/watch?v=jbBQiLW9lic",
+    "title": "CAN Beach Soccer 2026 | Victoire, première place du Sénégal, guest stars et ambiance…",
+    "creatorName": "wiwsport",
+    "creatorUrl": "https://www.youtube.com/@wiwsport",
+    "thumbnailUrl": "https://i.ytimg.com/vi/jbBQiLW9lic/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "can-beach-soccer-saly"
+    ],
+    "addedAt": "2026-11-29T04:06:28.000Z"
+  },
+  {
+    "id": "yt-ypqFRslRreQ",
+    "platform": "youtube",
+    "sourceId": "ypqFRslRreQ",
+    "url": "https://www.youtube.com/watch?v=ypqFRslRreQ",
+    "title": "Sénégal vs Ouganda : Les Lions face au défi de l’efficacité offensive",
+    "creatorName": "FSF TV",
+    "creatorUrl": "https://www.youtube.com/@fsfofficielle",
+    "thumbnailUrl": "https://i.ytimg.com/vi/ypqFRslRreQ/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "can-beach-soccer-saly"
+    ],
+    "addedAt": "2026-11-30T20:48:38.000Z"
+  },
+  {
+    "id": "yt-YqYbYrpAFhU",
+    "platform": "youtube",
+    "sourceId": "YqYbYrpAFhU",
+    "url": "https://www.youtube.com/watch?v=YqYbYrpAFhU",
+    "title": "CAN 2026: Remise de drapeau aux lions du Beach Soccer",
+    "creatorName": "FSF TV",
+    "creatorUrl": "https://www.youtube.com/@fsfofficielle",
+    "thumbnailUrl": "https://i.ytimg.com/vi/YqYbYrpAFhU/hqdefault.jpg",
+    "category": "sport",
+    "trendSlugs": [
+      "can-beach-soccer-saly"
+    ],
+    "addedAt": "2026-11-26T23:09:08.000Z"
+  },
+  {
+    "id": "yt-mFVOBeDmqSU",
+    "platform": "youtube",
+    "sourceId": "mFVOBeDmqSU",
+    "url": "https://www.youtube.com/watch?v=mFVOBeDmqSU",
+    "title": "DIRECT | COMMÉMORATION DU 82e ANNIVERSAIRE DU MASSACRE DES TIRAILLEURS SÉNÉGALAIS: THIAROYE 44",
+    "creatorName": "RTS - RADIO TÉLÉVISION SÉNÉGALAISE",
+    "creatorUrl": "https://www.youtube.com/@rts-radiotelevisionsenegalaise",
+    "thumbnailUrl": "https://i.ytimg.com/vi/mFVOBeDmqSU/hqdefault.jpg",
+    "category": "societe",
+    "trendSlugs": [
+      "thiaroye-44"
+    ],
+    "addedAt": "2026-12-01T09:10:36.000Z"
+  },
+  {
+    "id": "yt-_P0bjvbCIvE",
+    "platform": "youtube",
+    "sourceId": "_P0bjvbCIvE",
+    "url": "https://www.youtube.com/watch?v=_P0bjvbCIvE",
+    "title": "Massacre de Thiaroye : 82 ans après, où en est la quête de vérité ?",
+    "creatorName": "RTS - RADIO TÉLÉVISION SÉNÉGALAISE",
+    "creatorUrl": "https://www.youtube.com/@rts-radiotelevisionsenegalaise",
+    "thumbnailUrl": "https://i.ytimg.com/vi/_P0bjvbCIvE/hqdefault.jpg",
+    "category": "societe",
+    "trendSlugs": [
+      "thiaroye-44"
+    ],
+    "addedAt": "2026-11-30T22:37:12.000Z"
+  },
+  {
+    "id": "yt-zClSyUwsH0Q",
+    "platform": "youtube",
+    "sourceId": "zClSyUwsH0Q",
+    "url": "https://www.youtube.com/watch?v=zClSyUwsH0Q",
+    "title": "Massacre de Thiaroye : les fouilles archéologiques relancent la quête de vérité",
+    "creatorName": "RTS - RADIO TÉLÉVISION SÉNÉGALAISE",
+    "creatorUrl": "https://www.youtube.com/@rts-radiotelevisionsenegalaise",
+    "thumbnailUrl": "https://i.ytimg.com/vi/zClSyUwsH0Q/hqdefault.jpg",
+    "category": "societe",
+    "trendSlugs": [
+      "thiaroye-44"
+    ],
+    "addedAt": "2026-11-30T22:37:01.000Z"
+  },
+  {
+    "id": "yt-1PKXQlf6vnY",
+    "platform": "youtube",
+    "sourceId": "1PKXQlf6vnY",
+    "url": "https://www.youtube.com/watch?v=1PKXQlf6vnY",
+    "title": "CHRONIQUE : « Thiaroye 44, une ironie de l'histoire »",
+    "creatorName": "RTS - RADIO TÉLÉVISION SÉNÉGALAISE",
+    "creatorUrl": "https://www.youtube.com/@rts-radiotelevisionsenegalaise",
+    "thumbnailUrl": "https://i.ytimg.com/vi/1PKXQlf6vnY/hqdefault.jpg",
+    "category": "societe",
+    "trendSlugs": [
+      "thiaroye-44"
+    ],
+    "addedAt": "2026-11-30T22:41:04.000Z"
   }
 ]
