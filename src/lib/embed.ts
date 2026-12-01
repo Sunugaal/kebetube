@@ -55,6 +55,20 @@ function yt(id: string): ParsedVideoUrl {
   return { platform: 'youtube', sourceId: id, url: `https://www.youtube.com/watch?v=${id}` };
 }
 
+/**
+ * First YouTube or TikTok link found in shared fields. Android puts the link in `text` (with words
+ * around it) and leaves `url` empty, so every field is searched.
+ */
+export function findVideoLink(...fields: (string | undefined)[]): string | null {
+  for (const field of fields) {
+    for (const [raw] of (field ?? '').slice(0, 2000).matchAll(/https?:\/\/[^\s<>"']+/gi)) {
+      const link = raw.replace(/[.,;:!?)\]»]+$/, '');
+      if (parseVideoUrl(link)) return link;
+    }
+  }
+  return null;
+}
+
 export function videoIdFor(platform: Platform, sourceId: string): string {
   return `${platform === 'youtube' ? 'yt' : 'tt'}-${sourceId}`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { embedUrl, metaFromOEmbed, parseVideoUrl, videoIdFor } from './embed';
+import { embedUrl, findVideoLink, metaFromOEmbed, parseVideoUrl, videoIdFor } from './embed';
 
 describe('parseVideoUrl', () => {
   it.each([
@@ -96,5 +96,17 @@ describe('metaFromOEmbed', () => {
   it('décode une seule fois et ignore les codes invalides', () => {
     const html = '<section>a &amp;lt; b &#x27; &#99999999;</section>';
     expect(metaFromOEmbed({ html }, url).title).toBe("a &lt; b ' &#99999999;");
+  });
+});
+
+describe('findVideoLink', () => {
+  it('trouve le lien dans le texte partagé', () => {
+    expect(findVideoLink('', 'Regarde la vidéo de Brut. https://vm.tiktok.com/ZMabc123/ !', undefined)).toBe('https://vm.tiktok.com/ZMabc123/');
+    expect(findVideoLink('Titre', 'https://exemple.sn puis https://youtu.be/DkJrxGjpIxM.')).toBe('https://youtu.be/DkJrxGjpIxM');
+    expect(findVideoLink('https://www.tiktok.com/@a/video/7711749544022723873?_t=1&_r=1')).toBe('https://www.tiktok.com/@a/video/7711749544022723873?_t=1&_r=1');
+  });
+
+  it('ignore le reste', () => {
+    expect(findVideoLink(undefined, '', 'bonjour', 'javascript:alert(1)', 'https://faux-tiktok.com/@a/video/7711749544022723873')).toBeNull();
   });
 });
