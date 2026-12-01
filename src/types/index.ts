@@ -4,6 +4,10 @@ export type Category = 'musique' | 'humour' | 'culture' | 'societe' | 'sport' | 
 
 export type TrendStatus = 'montante' | 'au-pic' | 'retombee';
 
+export type VideoStatus = 'published' | 'pending' | 'rejected' | 'hidden';
+
+export type ReactionKind = 'valide' | 'polemique' | 'deja_vu';
+
 export interface Video {
   /** Stable internal id, e.g. "yt-dQw4w9WgXcQ" or "tt-7031478613688222725". */
   id: string;
@@ -23,6 +27,7 @@ export interface Video {
   addedAt: string;
   /** Optional one-line note specific to this video; the cultural context lives on the trend. */
   note?: string;
+  status?: VideoStatus;
 }
 
 export interface Trend {
@@ -44,4 +49,11 @@ export interface Creator {
   slug: string;
   videoCount: number;
   platforms: Platform[];
+}
+
+export interface ReactionCounts {
+  valide: number;
+  polemique: number;
+  deja_vu: number;
+  userReaction: ReactionKind | null;
 }

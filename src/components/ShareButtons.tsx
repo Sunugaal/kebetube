@@ -7,6 +7,7 @@ interface ShareButtonsProps {
   path: string;
   title: string;
   hashtags?: string[];
+  downloadCardUrl?: string;
 }
 
 /**
@@ -14,7 +15,7 @@ interface ShareButtonsProps {
  * (TikTok, X, Instagram…), with copy-to-clipboard fallbacks. The link preview itself comes from
  * the page's Open Graph tags and image.
  */
-export default function ShareButtons({ path, title, hashtags = [] }: ShareButtonsProps) {
+export default function ShareButtons({ path, title, hashtags = [], downloadCardUrl }: ShareButtonsProps) {
   const [copied, setCopied] = useState<'link' | 'tags' | null>(null);
 
   const absoluteUrl = () => new URL(path, window.location.origin).toString();
@@ -60,6 +61,15 @@ export default function ShareButtons({ path, title, hashtags = [] }: ShareButton
       <button type="button" onClick={nativeShare} className={`${btn} bg-gray-900 text-white hover:bg-gray-700`}>
         {copied === 'link' ? 'Lien copié' : 'Partager'}
       </button>
+      {downloadCardUrl && (
+        <a
+          href={downloadCardUrl}
+          download
+          className={`${btn} bg-red-50 text-red-700 hover:bg-red-100`}
+        >
+          Carte statut WhatsApp
+        </a>
+      )}
       {hashtags.length > 0 && (
         <button
           type="button"

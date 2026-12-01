@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import TrendCard from '@/components/TrendCard';
 import VideoCard from '@/components/VideoCard';
-import { getVideos, search } from '@/lib/data';
+import { getVideos, logSearch, search } from '@/lib/data';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Recherche | Kebetube' };
 
 interface PageProps {
@@ -12,6 +13,9 @@ interface PageProps {
 export default async function SearchPage({ searchParams }: PageProps) {
   const q = ((await searchParams).q ?? '').trim();
   const [results, allVideos] = await Promise.all([search(q), q ? getVideos() : Promise.resolve([])]);
+  if (q) {
+    await logSearch(q, results.trends.length + results.videos.length);
+  }
   const countFor = (slug: string) => allVideos.filter((v) => v.trendSlugs.includes(slug)).length;
   const empty = q && results.trends.length === 0 && results.videos.length === 0;
 

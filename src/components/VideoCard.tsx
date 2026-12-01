@@ -15,6 +15,7 @@ export default function VideoCard({ video }: { video: Video }) {
             src={video.thumbnailUrl}
             alt=""
             fill
+            unoptimized={video.thumbnailUrl.startsWith('/api/')}
             sizes="(max-width: 448px) 100vw, 416px"
             className="object-cover transition-transform group-hover:scale-105"
           />

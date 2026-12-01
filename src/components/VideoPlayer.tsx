@@ -35,7 +35,15 @@ export default function VideoPlayer({ platform, title, thumbnailUrl, sourceId }:
           />
         ) : (
           <>
-            <Image src={thumbnailUrl} alt="" fill priority className="object-cover opacity-70" sizes="(max-width: 448px) 100vw, 448px" />
+            <Image
+              src={thumbnailUrl}
+              alt=""
+              fill
+              priority
+              unoptimized={thumbnailUrl.startsWith('/api/')}
+              className="object-cover opacity-70"
+              sizes="(max-width: 448px) 100vw, 448px"
+            />
             <div className="absolute inset-0 flex items-center justify-center">
               {sourceId ? (
                 <button

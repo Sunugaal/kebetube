@@ -1,50 +1,203 @@
 /**
- * Data access layer — the ONLY place that reads content.
+ * Data access layer — the ONLY place that reads and writes content.
  *
- * Phase 1 reads JSON files committed in the repo (written by `npm run add-video`).
- * Phase 2 swaps the bodies of these functions for Postgres queries; pages don't change.
+ * When DATABASE_URL is configured (Phase 2 production), reads and writes use PostgreSQL
+ * with automatic idempotent schema setup. Otherwise falls back to static JSON files
+ * (used by unit tests and offline builds).
  */
 import videosData from '@/data/videos.json';
 import trendsData from '@/data/trends.json';
+import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
-import type { Creator, Trend, TrendStatus, Video } from '@/types';
+import { resolveVideoFromLink } from '@/lib/oembed';
+import { persistTikTokThumbnail } from '@/lib/storage';
+import type { Category, Creator, ReactionCounts, ReactionKind, Trend, TrendStatus, Video, VideoStatus } from '@/types';
 
-const videos = videosData as Video[];
-const trends = trendsData as Trend[];
+const staticVideos = videosData as Video[];
+const staticTrends = trendsData as Trend[];
 
 const byNewest = (a: Video, b: Video) => b.addedAt.localeCompare(a.addedAt);
 const STATUS_ORDER: Record<TrendStatus, number> = { montante: 0, 'au-pic': 1, retombee: 2 };
+const REPORT_AUTO_HIDE_THRESHOLD = 3;
+const DAILY_SUBMISSION_LIMIT = 10;
+
+function parseStringArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((v) => String(v));
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parsed.map((v) => String(v));
+    } catch {
+      return trimmed.split('\n').map((s) => s.trim()).filter(Boolean);
+    }
+  }
+  return [];
+}
+
+function toIso(value: unknown): string {
+  if (value instanceof Date) return value.toISOString();
+  return String(value);
+}
+
+interface TrendRow {
+  slug: string;
+  title: string;
+  summary: string;
+  context: unknown;
+  hashtags: unknown;
+  status: TrendStatus;
+  category: Category;
+  started_at: Date | string;
+  updated_at: Date | string;
+}
+
+interface VideoRow {
+  id: string;
+  platform: 'youtube' | 'tiktok';
+  source_id: string | null;
+  url: string | null;
+  title: string;
+  creator_name: string;
+  creator_url: string | null;
+  thumbnail_url: string;
+  category: Category;
+  trend_slugs: string[] | null;
+  added_at: Date | string;
+  note: string | null;
+  status: VideoStatus;
+}
+
+function mapTrend(row: TrendRow): Trend {
+  return {
+    slug: row.slug,
+    title: row.title,
+    summary: row.summary,
+    context: parseStringArray(row.context),
+    hashtags: parseStringArray(row.hashtags),
+    status: row.status,
+    category: row.category,
+    startedAt: toIso(row.started_at),
+    updatedAt: toIso(row.updated_at),
+  };
+}
+
+function mapVideo(row: VideoRow): Video {
+  return {
+    id: row.id,
+    platform: row.platform,
+    ...(row.source_id ? { sourceId: row.source_id } : {}),
+    ...(row.url ? { url: row.url } : {}),
+    title: row.title,
+    creatorName: row.creator_name,
+    ...(row.creator_url ? { creatorUrl: row.creator_url } : {}),
+    thumbnailUrl: row.thumbnail_url,
+    category: row.category,
+    trendSlugs: (row.trend_slugs ?? []).filter(Boolean),
+    addedAt: toIso(row.added_at),
+    ...(row.note ? { note: row.note } : {}),
+    status: row.status,
+  };
+}
+
+const VIDEO_SELECT = `
+  SELECT v.id, v.platform, v.source_id, v.url, v.title, v.creator_name, v.creator_url,
+         v.thumbnail_url, v.category, v.added_at, v.note, v.status,
+         COALESCE(array_agg(vt.trend_slug) FILTER (WHERE vt.trend_slug IS NOT NULL), '{}') AS trend_slugs
+  FROM videos v
+  LEFT JOIN video_trends vt ON vt.video_id = v.id
+`;
 
 export async function getVideos(): Promise<Video[]> {
-  return [...videos].sort(byNewest);
+  if (!isDatabaseConfigured()) {
+    return [...staticVideos].sort(byNewest);
+  }
+  await ensureSchema();
+  const { rows } = await getPool().query<VideoRow>(
+    `${VIDEO_SELECT} WHERE v.status = 'published' GROUP BY v.id ORDER BY v.added_at DESC`,
+  );
+  return rows.map(mapVideo);
 }
 
 export async function getVideo(id: string): Promise<Video | undefined> {
-  return videos.find((v) => v.id === id);
+  if (!isDatabaseConfigured()) {
+    return staticVideos.find((v) => v.id === id);
+  }
+  await ensureSchema();
+  const { rows } = await getPool().query<VideoRow>(
+    `${VIDEO_SELECT} WHERE v.id = $1 AND v.status = 'published' GROUP BY v.id`,
+    [id],
+  );
+  return rows[0] ? mapVideo(rows[0]) : undefined;
 }
 
 /** Live trends first (rising, then peaking), most recently updated first within a status. */
 export async function getTrends(): Promise<Trend[]> {
-  return [...trends].sort(
+  const list = isDatabaseConfigured()
+    ? await (async () => {
+        await ensureSchema();
+        const { rows } = await getPool().query<TrendRow>(
+          `SELECT slug, title, summary, context, hashtags, status, category, started_at, updated_at
+           FROM trends WHERE published = TRUE`,
+        );
+        return rows.map(mapTrend);
+      })()
+    : [...staticTrends];
+
+  return list.sort(
     (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.updatedAt.localeCompare(a.updatedAt),
   );
 }
 
 export async function getTrend(slug: string): Promise<Trend | undefined> {
-  return trends.find((t) => t.slug === slug);
+  if (!isDatabaseConfigured()) {
+    return staticTrends.find((t) => t.slug === slug);
+  }
+  await ensureSchema();
+  const { rows } = await getPool().query<TrendRow>(
+    `SELECT slug, title, summary, context, hashtags, status, category, started_at, updated_at
+     FROM trends WHERE slug = $1 AND published = TRUE`,
+    [slug],
+  );
+  return rows[0] ? mapTrend(rows[0]) : undefined;
 }
 
 export async function getTrendsBySlugs(slugs: string[]): Promise<Trend[]> {
-  return slugs.map((s) => trends.find((t) => t.slug === s)).filter((t): t is Trend => Boolean(t));
+  if (slugs.length === 0) return [];
+  if (!isDatabaseConfigured()) {
+    return slugs.map((s) => staticTrends.find((t) => t.slug === s)).filter((t): t is Trend => Boolean(t));
+  }
+  await ensureSchema();
+  const { rows } = await getPool().query<TrendRow>(
+    `SELECT slug, title, summary, context, hashtags, status, category, started_at, updated_at
+     FROM trends WHERE slug = ANY($1::text[]) AND published = TRUE`,
+    [slugs],
+  );
+  const bySlug = new Map(rows.map((r) => [r.slug, mapTrend(r)]));
+  return slugs.map((s) => bySlug.get(s)).filter((t): t is Trend => Boolean(t));
 }
 
 export async function getVideosForTrend(slug: string): Promise<Video[]> {
-  return videos.filter((v) => v.trendSlugs.includes(slug)).sort(byNewest);
+  if (!isDatabaseConfigured()) {
+    return staticVideos.filter((v) => v.trendSlugs.includes(slug)).sort(byNewest);
+  }
+  await ensureSchema();
+  const { rows } = await getPool().query<VideoRow>(
+    `${VIDEO_SELECT}
+     WHERE v.status = 'published'
+       AND EXISTS (SELECT 1 FROM video_trends vt2 WHERE vt2.video_id = v.id AND vt2.trend_slug = $1)
+     GROUP BY v.id
+     ORDER BY v.added_at DESC`,
+    [slug],
+  );
+  return rows.map(mapVideo);
 }
 
 /** Videos sharing a trend with `video`, then same category; never the video itself. */
 export async function getRelatedVideos(video: Video, limit = 6): Promise<Video[]> {
-  const others = videos.filter((v) => v.id !== video.id);
+  const all = await getVideos();
+  const others = all.filter((v) => v.id !== video.id);
   const sameTrend = others.filter((v) => v.trendSlugs.some((s) => video.trendSlugs.includes(s)));
   const sameCategory = others.filter((v) => v.category === video.category && !sameTrend.includes(v));
   return [...sameTrend.sort(byNewest), ...sameCategory.sort(byNewest)].slice(0, limit);
@@ -67,17 +220,19 @@ export async function search(query: string): Promise<SearchResults> {
     return words.every((w) => h.includes(w));
   };
 
-  const matchedTrends = (await getTrends()).filter((t) =>
+  const [allTrends, allVideos] = await Promise.all([getTrends(), getVideos()]);
+  const matchedTrends = allTrends.filter((t) =>
     matches([t.title, t.summary, ...t.context, ...t.hashtags].join(' ')),
   );
   const trendSlugs = new Set(matchedTrends.map((t) => t.slug));
-  const matchedVideos = (await getVideos()).filter(
+  const matchedVideos = allVideos.filter(
     (v) => matches([v.title, v.creatorName, v.note ?? ''].join(' ')) || v.trendSlugs.some((s) => trendSlugs.has(s)),
   );
   return { trends: matchedTrends, videos: matchedVideos };
 }
 
 export async function getCreators(): Promise<Creator[]> {
+  const videos = await getVideos();
   const byName = new Map<string, Creator>();
   for (const video of videos) {
     const existing = byName.get(video.creatorName);
@@ -94,4 +249,287 @@ export async function getCreators(): Promise<Creator[]> {
     }
   }
   return [...byName.values()].sort((a, b) => b.videoCount - a.videoCount || a.name.localeCompare(b.name, 'fr'));
+}
+
+export async function logSearch(query: string, resultCount: number): Promise<void> {
+  if (!isDatabaseConfigured() || !query.trim()) return;
+  try {
+    await ensureSchema();
+    await getPool().query('INSERT INTO search_logs (query, result_count) VALUES ($1, $2)', [
+      query.trim().slice(0, 200),
+      resultCount,
+    ]);
+  } catch (err) {
+    console.error('logSearch failed:', err instanceof Error ? err.message : String(err));
+  }
+}
+
+export async function submitVideo(input: {
+  url: string;
+  category: Category;
+  trendSlug?: string;
+  note?: string;
+  deviceHash: string;
+}): Promise<Video> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Base de données non configurée.');
+  }
+  await ensureSchema();
+  const pool = getPool();
+
+  const { rows: countRows } = await pool.query<{ cnt: string }>(
+    `SELECT COUNT(*) AS cnt FROM videos WHERE submitted_by_hash = $1 AND added_at > NOW() - INTERVAL '24 hours'`,
+    [input.deviceHash],
+  );
+  if (Number(countRows[0]?.cnt ?? 0) >= DAILY_SUBMISSION_LIMIT) {
+    throw new Error('Limite quotidienne d’envois atteinte. Réessaie demain.');
+  }
+
+  const resolved = await resolveVideoFromLink(input.url);
+
+  const { rows: existing } = await pool.query<{ id: string; status: VideoStatus }>(
+    'SELECT id, status FROM videos WHERE id = $1',
+    [resolved.id],
+  );
+  if (existing.length > 0) {
+    throw new Error('Cette vidéo a déjà été proposée ou publiée.');
+  }
+
+  const validTrends = input.trendSlug ? await getTrendsBySlugs([input.trendSlug]) : [];
+  const thumbnailUrl =
+    resolved.platform === 'tiktok'
+      ? await persistTikTokThumbnail(resolved.id, resolved.rawThumbnailUrl)
+      : resolved.rawThumbnailUrl;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<VideoRow>(
+      `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, submitted_by_hash)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending', $11)
+       RETURNING *, '{}'::text[] AS trend_slugs`,
+      [
+        resolved.id,
+        resolved.platform,
+        resolved.sourceId,
+        resolved.url,
+        resolved.title,
+        resolved.creatorName,
+        resolved.creatorUrl ?? null,
+        thumbnailUrl,
+        input.category,
+        input.note?.trim() || null,
+        input.deviceHash,
+      ],
+    );
+    for (const t of validTrends) {
+      await client.query('INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+        resolved.id,
+        t.slug,
+      ]);
+    }
+    await client.query('COMMIT');
+    return { ...mapVideo(rows[0]), trendSlugs: validTrends.map((t) => t.slug) };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function upsertIngestedVideo(input: {
+  url: string;
+  category: Category;
+  trendSlugs?: string[];
+  note?: string;
+  status?: VideoStatus;
+  moderationScore?: number;
+  moderationReason?: string;
+}): Promise<Video> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Base de données non configurée.');
+  }
+  await ensureSchema();
+  const resolved = await resolveVideoFromLink(input.url);
+  const thumbnailUrl =
+    resolved.platform === 'tiktok'
+      ? await persistTikTokThumbnail(resolved.id, resolved.rawThumbnailUrl)
+      : resolved.rawThumbnailUrl;
+
+  const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<VideoRow>(
+      `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       ON CONFLICT (id) DO UPDATE SET
+         title = EXCLUDED.title,
+         creator_name = EXCLUDED.creator_name,
+         creator_url = COALESCE(EXCLUDED.creator_url, videos.creator_url),
+         thumbnail_url = EXCLUDED.thumbnail_url,
+         category = EXCLUDED.category,
+         note = COALESCE(EXCLUDED.note, videos.note),
+         status = COALESCE($11, videos.status),
+         moderation_score = COALESCE($12, videos.moderation_score),
+         moderation_reason = COALESCE($13, videos.moderation_reason)
+       RETURNING *, '{}'::text[] AS trend_slugs`,
+      [
+        resolved.id,
+        resolved.platform,
+        resolved.sourceId,
+        resolved.url,
+        resolved.title,
+        resolved.creatorName,
+        resolved.creatorUrl ?? null,
+        thumbnailUrl,
+        input.category,
+        input.note?.trim() || null,
+        input.status ?? 'pending',
+        input.moderationScore ?? null,
+        input.moderationReason ?? null,
+      ],
+    );
+    for (const t of validTrends) {
+      await client.query('INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+        resolved.id,
+        t.slug,
+      ]);
+    }
+    await client.query('COMMIT');
+    return { ...mapVideo(rows[0]), trendSlugs: validTrends.map((t) => t.slug) };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function updateVideoModeration(
+  videoId: string,
+  patch: {
+    status?: VideoStatus;
+    moderationScore?: number;
+    moderationReason?: string;
+    trendSlugs?: string[];
+  },
+): Promise<Video | null> {
+  if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
+  await ensureSchema();
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query<VideoRow>(
+      `UPDATE videos SET
+         status = COALESCE($2, status),
+         moderation_score = COALESCE($3, moderation_score),
+         moderation_reason = COALESCE($4, moderation_reason)
+       WHERE id = $1
+       RETURNING *, '{}'::text[] AS trend_slugs`,
+      [videoId, patch.status ?? null, patch.moderationScore ?? null, patch.moderationReason ?? null],
+    );
+    if (rows.length === 0) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    if (patch.trendSlugs) {
+      const validTrends = await getTrendsBySlugs(patch.trendSlugs);
+      for (const t of validTrends) {
+        await client.query('INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+          videoId,
+          t.slug,
+        ]);
+      }
+    }
+    await client.query('COMMIT');
+    const { rows: fullRows } = await pool.query<VideoRow>(
+      `${VIDEO_SELECT} WHERE v.id = $1 GROUP BY v.id`,
+      [videoId],
+    );
+    return fullRows[0] ? mapVideo(fullRows[0]) : mapVideo(rows[0]);
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getReactionCounts(
+  targetType: 'trend' | 'video',
+  targetId: string,
+  deviceHash?: string,
+): Promise<ReactionCounts> {
+  const empty: ReactionCounts = { valide: 0, polemique: 0, deja_vu: 0, userReaction: null };
+  if (!isDatabaseConfigured()) return empty;
+  await ensureSchema();
+  const pool = getPool();
+  const { rows } = await pool.query<{ kind: ReactionKind; cnt: string }>(
+    `SELECT kind, COUNT(*) AS cnt FROM reactions WHERE target_type = $1 AND target_id = $2 GROUP BY kind`,
+    [targetType, targetId],
+  );
+  for (const r of rows) {
+    empty[r.kind] = Number(r.cnt);
+  }
+  if (deviceHash) {
+    const { rows: userRows } = await pool.query<{ kind: ReactionKind }>(
+      `SELECT kind FROM reactions WHERE target_type = $1 AND target_id = $2 AND device_hash = $3`,
+      [targetType, targetId, deviceHash],
+    );
+    empty.userReaction = userRows[0]?.kind ?? null;
+  }
+  return empty;
+}
+
+export async function setReaction(
+  targetType: 'trend' | 'video',
+  targetId: string,
+  kind: ReactionKind,
+  deviceHash: string,
+): Promise<ReactionCounts> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Base de données non configurée.');
+  }
+  await ensureSchema();
+  await getPool().query(
+    `INSERT INTO reactions (target_type, target_id, kind, device_hash)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (target_type, target_id, device_hash) DO UPDATE SET kind = EXCLUDED.kind, created_at = NOW()`,
+    [targetType, targetId, kind, deviceHash],
+  );
+  return getReactionCounts(targetType, targetId, deviceHash);
+}
+
+export async function addReport(
+  targetType: 'trend' | 'video',
+  targetId: string,
+  reason: string,
+  deviceHash: string,
+): Promise<{ reportCount: number; hidden: boolean }> {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Base de données non configurée.');
+  }
+  await ensureSchema();
+  const pool = getPool();
+  await pool.query(
+    `INSERT INTO reports (target_type, target_id, reason, device_hash)
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (target_type, target_id, device_hash) DO UPDATE SET reason = EXCLUDED.reason`,
+    [targetType, targetId, reason.trim().slice(0, 300), deviceHash],
+  );
+  const { rows } = await pool.query<{ cnt: string }>(
+    `SELECT COUNT(*) AS cnt FROM reports WHERE target_type = $1 AND target_id = $2`,
+    [targetType, targetId],
+  );
+  const reportCount = Number(rows[0]?.cnt ?? 0);
+  let hidden = false;
+  if (targetType === 'video' && reportCount >= REPORT_AUTO_HIDE_THRESHOLD) {
+    await pool.query(`UPDATE videos SET status = 'hidden' WHERE id = $1 AND status = 'published'`, [targetId]);
+    hidden = true;
+  }
+  return { reportCount, hidden };
 }
