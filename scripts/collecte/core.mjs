@@ -144,6 +144,14 @@ export function velocity(videos, { minRatio, minViews }) {
 }
 
 /**
+ * Slots left for this run: never more than `maxVideos`, and fewer when curators are late, so the
+ * queue cannot grow past `maxPending`. At zero the collection only records subjects.
+ */
+export function freeSlots({ maxVideos, maxPending, pending }) {
+  return Math.max(0, Math.min(maxVideos, maxPending - pending));
+}
+
+/**
  * Pick the videos worth a curator's time.
  *
  * videos:  [{ ...parseYouTubeFeed item, channel, category, mode }]
@@ -154,11 +162,12 @@ export function velocity(videos, { minRatio, minViews }) {
  * carries the same subject, or if the video takes off on its own channel. One subject cannot take every slot (maxPerTopic), and `reservedDirect`
  * slots are kept for series, music or humour that the news never mentions. Everything is sent as a proposal: a human publishes.
  */
-export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews }) {
+export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews, known = /** @type {string[]} */ ([]) }) {
   const boosted = velocity(videos, { minRatio, minViews });
   const recentVideos = videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours) && !isExcluded(v.title));
   const recentSignals = signals.filter((s) => isRecent(s.publishedAt, now, 48) && !isExcluded(s.title));
 
+  const alreadyKnown = new Set(known);
   const weight = (v) => v.confirmedBy.length + (v.boost ? 2 : 0);
   const ranked = recentVideos
     .map((video) => {
@@ -179,6 +188,7 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
         topic: [...new Set([...sources.values()].flat())].slice(0, 4),
       };
     })
+    .filter((v) => !alreadyKnown.has(`yt-${v.id}`))
     .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0 || v.boost)
     // Taking off on its channel weighs as much as two confirmations.
     .sort((a, b) => weight(b) - weight(a) || b.views - a.views);
