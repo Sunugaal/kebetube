@@ -3,6 +3,7 @@ import { submitVideo } from '@/lib/data';
 import { DEVICE_COOKIE_NAME, resolveDeviceIdentity } from '@/lib/device';
 import { cleanTitle } from '@/lib/format';
 import { notifyN8n } from '@/lib/n8n';
+import { verifyTurnstile } from '@/lib/turnstile';
 import type { Category } from '@/types';
 
 const VALID_CATEGORIES: Category[] = ['musique', 'humour', 'culture', 'societe', 'sport', 'religion'];
@@ -35,6 +36,14 @@ export async function POST(req: NextRequest) {
   const title = cleanTitle(body.title);
   if (body.title && !title) {
     return NextResponse.json({ error: 'Titre invalide : 3 à 140 caractères, sans lien.' }, { status: 400 });
+  }
+
+  const human = await verifyTurnstile(body.turnstileToken);
+  if (human === 'refused') {
+    return NextResponse.json({ error: 'Vérification anti-robot échouée ou expirée. Réessaie.' }, { status: 403 });
+  }
+  if (human === 'unavailable') {
+    return NextResponse.json({ error: 'Vérification anti-robot indisponible. Réessaie dans quelques minutes.' }, { status: 503 });
   }
 
   const { deviceHash, newCookieId } = resolveDeviceIdentity(req);

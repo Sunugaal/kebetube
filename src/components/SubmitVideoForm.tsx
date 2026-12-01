@@ -1,15 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import Turnstile from '@/components/Turnstile';
 import { parseVideoUrl } from '@/lib/embed';
 import { CATEGORY_LABELS } from '@/lib/format';
 import type { Category, Trend } from '@/types';
 
 interface SubmitVideoFormProps {
   trends: Trend[];
+  turnstile: { siteKey: string; action: string } | null;
 }
 
-export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
+export default function SubmitVideoForm({ trends, turnstile }: SubmitVideoFormProps) {
   const [url, setUrl] = useState('');
   const [category, setCategory] = useState<Category>('culture');
   const [trendSlug, setTrendSlug] = useState('');
@@ -17,6 +19,8 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
   const isTikTok = parseVideoUrl(url)?.platform === 'tiktok';
   const [note, setNote] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
+  const [token, setToken] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0); // remounts the widget: a token works once
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ title: string; message: string } | null>(null);
@@ -31,7 +35,7 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
       const res = await fetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, category, trendSlug: trendSlug || undefined, note: note || undefined, title: (isTikTok && title.trim()) || undefined, website }),
+        body: JSON.stringify({ url, category, trendSlug: trendSlug || undefined, note: note || undefined, title: (isTikTok && title.trim()) || undefined, website, turnstileToken: token ?? undefined }),
       });
       const data = (await res.json()) as { error?: string; message?: string; video?: { title: string } };
       if (!res.ok) {
@@ -49,6 +53,8 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
       setError('Erreur réseau, réessaie dans un instant.');
     } finally {
       setSubmitting(false);
+      setToken(null);
+      setAttempt((n) => n + 1);
     }
   };
 
@@ -150,6 +156,8 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
         <input id="website" name="website" value={website} onChange={(e) => setWebsite(e.target.value)} tabIndex={-1} autoComplete="off" />
       </div>
 
+      {turnstile && <Turnstile key={attempt} siteKey={turnstile.siteKey} action={turnstile.action} onToken={setToken} />}
+
       {error && <div className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-700">{error}</div>}
       {success && (
         <div className="rounded-xl bg-green-50 p-3 text-sm text-green-800">
@@ -160,7 +168,7 @@ export default function SubmitVideoForm({ trends }: SubmitVideoFormProps) {
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || (turnstile !== null && !token)}
         className="w-full rounded-full bg-red-600 py-3 text-sm font-bold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
       >
         {submitting ? 'Vérification du lien…' : 'Proposer cette vidéo'}
