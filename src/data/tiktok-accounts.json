@@ -1,0 +1,122 @@
+[
+  {
+    "handle": "gaindeyi",
+    "name": "GaindeYi",
+    "type": "Football (Lions)",
+    "priority": 1
+  },
+  {
+    "handle": "pulsesenegal",
+    "name": "Pulse Sénégal",
+    "type": "Média people et buzz",
+    "priority": 1
+  },
+  {
+    "handle": "papesidyfall89",
+    "name": "Pape Sidy Fall",
+    "type": "Créateur",
+    "priority": 1
+  },
+  {
+    "handle": "page_sn221",
+    "name": "PAGE SENEGAL",
+    "type": "Page buzz",
+    "priority": 1
+  },
+  {
+    "handle": "fsfofficielle",
+    "name": "FSF",
+    "type": "Fédération de football (officiel)",
+    "priority": 1
+  },
+  {
+    "handle": "yelaoff",
+    "name": "YELAOFF",
+    "type": "Créateur",
+    "priority": 1
+  },
+  {
+    "handle": "malawpikine",
+    "name": "Malawpikine",
+    "type": "Créateur",
+    "priority": 1
+  },
+  {
+    "handle": "mamy_shu",
+    "name": "Ngoné famille Sénégalaise",
+    "type": "Créatrice, famille",
+    "priority": 1
+  },
+  {
+    "handle": "senegal_challenge",
+    "name": "Sénégal Challenge",
+    "type": "Challenges",
+    "priority": 1
+  },
+  {
+    "handle": "rts_senegal",
+    "name": "RTS SENEGAL",
+    "type": "Télé publique",
+    "priority": 1
+  },
+  {
+    "handle": "senegal7tv",
+    "name": "Sénégal7tv",
+    "type": "Actualité",
+    "priority": 1
+  },
+  {
+    "handle": "i24senegal_prod",
+    "name": "INFO 24 SENEGAL PROD",
+    "type": "Actualité",
+    "priority": 1
+  },
+  {
+    "handle": "biradomusenegal",
+    "name": "BIRA DOMU SENEGAL",
+    "type": "Page buzz",
+    "priority": 1
+  },
+  {
+    "handle": "senegaltv01",
+    "name": "SÉNÉGAL TV",
+    "type": "Page généraliste",
+    "priority": 1
+  },
+  {
+    "handle": "senegal_viral",
+    "name": "senegal_viral",
+    "type": "Vidéos virales",
+    "priority": 1
+  },
+  {
+    "handle": "presidencesenegal",
+    "name": "Présidence de la République",
+    "type": "Institution (événements officiels)",
+    "priority": 2
+  },
+  {
+    "handle": "senegal_news1",
+    "name": "Senegal info",
+    "type": "Actualité",
+    "priority": 2
+  },
+  {
+    "handle": "senegalflasinfo",
+    "name": "Sénégal Flash Info",
+    "type": "Actualité",
+    "priority": 2
+  },
+  {
+    "handle": "emediasn",
+    "name": "iTV iRadio Emedia",
+    "type": "Média",
+    "priority": 2
+  },
+  {
+    "handle": "senegal__2",
+    "name": "Sénégal",
+    "type": "Page généraliste",
+    "priority": 2
+  }
+]
