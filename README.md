@@ -31,6 +31,8 @@ Node ≥ 22.18 recommandé (l'image Docker de production utilise `node:22-alpine
 | `npm run lint` / `npm run typecheck` | ESLint / TypeScript |
 | `npm run add-video -- <lien> …` | Ajoute une vidéo au jeu JSON initial (`src/data/videos.json`) |
 
+`add-video` accepte `--titre "…"`. TikTok répond parfois sans titre, auteur ni miniature : l'auteur est alors lu dans le lien, l'image d'aperçu Kebetube sert de miniature, et `--titre` devient obligatoire si aucune légende n'est trouvée. Un lien TikTok n'est plus vérifié par oEmbed dans ce cas : l'ouvrir avant de publier.
+
 ## Fonctionnalités & Routes
 
 | Route | Contenu |

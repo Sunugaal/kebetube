@@ -235,8 +235,7 @@
       "category": "culture",
       "mode": "direct",
       "priority": 1,
-      "enabled": false,
-      "proposed": true
+      "enabled": true
     },
     {
       "name": "wiwsport",
@@ -245,8 +244,7 @@
       "category": "sport",
       "mode": "direct",
       "priority": 1,
-      "enabled": false,
-      "proposed": true
+      "enabled": true
     },
     {
       "name": "Lutte TV",
@@ -255,8 +253,7 @@
       "category": "sport",
       "mode": "direct",
       "priority": 1,
-      "enabled": false,
-      "proposed": true
+      "enabled": true
     },
     {
       "name": "FSF TV",
@@ -265,8 +262,7 @@
       "category": "sport",
       "mode": "direct",
       "priority": 1,
-      "enabled": false,
-      "proposed": true
+      "enabled": true
     }
   ],
   "media": [

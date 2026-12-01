@@ -1,7 +1,7 @@
 /**
  * Add a YouTube or TikTok video to the catalogue from its link.
  *
- *   npm run add-video -- <lien> --tendance <slug> --categorie <categorie> [--note "…"]
+ *   npm run add-video -- <lien> --tendance <slug> --categorie <categorie> [--titre "…"] [--note "…"]
  *
  * Fills title, creator and thumbnail from the platform's free oEmbed endpoint (no API key),
  * appends the video to src/data/videos.json, and for TikTok saves the thumbnail locally
@@ -9,18 +9,12 @@
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { oembedUrl, parseVideoUrl, videoIdFor, youtubeThumbnail } from '../src/lib/embed.ts';
+import { metaFromOEmbed, oembedUrl, parseVideoUrl, videoIdFor, youtubeThumbnail } from '../src/lib/embed.ts';
+import type { OEmbedResponse } from '../src/lib/embed.ts';
 
 const CATEGORIES = ['musique', 'humour', 'culture', 'societe', 'sport', 'religion'];
 const VIDEOS_FILE = new URL('../src/data/videos.json', import.meta.url);
 const TRENDS_FILE = new URL('../src/data/trends.json', import.meta.url);
-
-interface OEmbed {
-  title?: string;
-  author_name?: string;
-  author_url?: string;
-  thumbnail_url?: string;
-}
 
 function fail(message: string): never {
   console.error(`✗ ${message}`);
@@ -34,6 +28,7 @@ async function main() {
       tendance: { type: 'string', multiple: true, default: [] },
       categorie: { type: 'string' },
       note: { type: 'string' },
+      titre: { type: 'string' },
     },
   });
 
@@ -60,8 +55,12 @@ async function main() {
 
   const res = await fetch(oembedUrl(platform, url));
   if (!res.ok) fail(`oEmbed a répondu ${res.status} : vidéo privée, supprimée ou non intégrable ?`);
-  const meta = (await res.json()) as OEmbed;
-  if (!meta.title || !meta.author_name) fail('oEmbed a répondu sans titre ni auteur.');
+  const raw = (await res.json()) as OEmbedResponse;
+  const meta = metaFromOEmbed(raw, url);
+  const title = values.titre?.trim() || meta.title;
+  if (!title) fail('Pas de titre trouvé (oEmbed incomplet) : relance avec --titre "…".');
+  if (!meta.creatorName) fail('Pas d’auteur trouvé dans la réponse oEmbed.');
+  if (!raw.title) console.warn('! oEmbed sans titre : titre tiré de la légende ou de --titre, à relire.');
 
   const id = videoIdFor(platform, sourceId);
   const videos: { id: string }[] = JSON.parse(await readFile(VIDEOS_FILE, 'utf8'));
@@ -69,12 +68,16 @@ async function main() {
 
   let thumbnailUrl = platform === 'youtube' ? youtubeThumbnail(sourceId) : '';
   if (platform === 'tiktok') {
-    if (!meta.thumbnail_url) fail('TikTok n’a pas fourni de miniature.');
-    const img = await fetch(meta.thumbnail_url);
-    if (!img.ok) fail(`Téléchargement de la miniature impossible (${img.status}).`);
-    const file = `thumbnails/${id}.jpg`;
-    await writeFile(new URL(`../public/${file}`, import.meta.url), Buffer.from(await img.arrayBuffer()));
-    thumbnailUrl = `/${file}`;
+    const img = meta.thumbnailUrl ? await fetch(meta.thumbnailUrl).catch(() => null) : null;
+    if (img?.ok) {
+      const file = `thumbnails/${id}.jpg`;
+      await writeFile(new URL(`../public/${file}`, import.meta.url), Buffer.from(await img.arrayBuffer()));
+      thumbnailUrl = `/${file}`;
+    } else {
+      // No usable thumbnail from TikTok: fall back to the video's own generated preview image.
+      thumbnailUrl = `/app/video/${id}/opengraph-image`;
+      console.warn('! Pas de miniature TikTok : l’image d’aperçu Kebetube sera utilisée.');
+    }
   }
 
   const video = {
@@ -82,9 +85,9 @@ async function main() {
     platform,
     sourceId,
     url,
-    title: meta.title.trim(),
-    creatorName: meta.author_name.trim(),
-    ...(meta.author_url ? { creatorUrl: meta.author_url } : {}),
+    title,
+    creatorName: meta.creatorName,
+    ...(meta.creatorUrl ? { creatorUrl: meta.creatorUrl } : {}),
     thumbnailUrl,
     category,
     trendSlugs: values.tendance,

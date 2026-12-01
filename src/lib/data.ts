@@ -370,15 +370,15 @@ export async function upsertIngestedVideo(input: {
       `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, 'pending'), $12, $13)
        ON CONFLICT (id) DO UPDATE SET
-         title = EXCLUDED.title,
-         creator_name = EXCLUDED.creator_name,
+         title = CASE WHEN $14 THEN videos.title ELSE EXCLUDED.title END,
+         creator_name = CASE WHEN $14 THEN videos.creator_name ELSE EXCLUDED.creator_name END,
          creator_url = COALESCE(EXCLUDED.creator_url, videos.creator_url),
-         thumbnail_url = EXCLUDED.thumbnail_url,
+         thumbnail_url = CASE WHEN $14 THEN videos.thumbnail_url ELSE EXCLUDED.thumbnail_url END,
          category = CASE WHEN $11::text IS NULL THEN videos.category ELSE EXCLUDED.category END,
          note = COALESCE(EXCLUDED.note, videos.note),
          status = COALESCE($11::text, videos.status),
          moderation_score = COALESCE($12, videos.moderation_score),
-         moderation_reason = COALESCE($13, videos.moderation_reason)
+         moderation_reason = CASE WHEN $11::text IS NULL THEN COALESCE(videos.moderation_reason, $13) ELSE COALESCE($13, videos.moderation_reason) END
        RETURNING *, '{}'::text[] AS trend_slugs`,
       [
         resolved.id,
@@ -394,6 +394,7 @@ export async function upsertIngestedVideo(input: {
         input.status ?? null,
         input.moderationScore ?? null,
         input.moderationReason ?? null,
+        resolved.incomplete,
       ],
     );
     for (const t of validTrends) {

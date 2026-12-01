@@ -29,7 +29,7 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 ## Sources
 
 - 5 des 25 chaînes retenues ont un identifiant `UC…` vérifié (titre du flux RSS). Les autres ont `channelId: null` et `enabled: false`, à compléter par l'API YouTube comme prévu dans le PRD.
-- 4 chaînes sont proposées (`proposed`, désactivées) : Marodi TV, wiwsport, Lutte TV, FSF TV.
+- 4 chaînes ajoutées le 1er décembre 2026, identifiant vérifié : Marodi TV, wiwsport, Lutte TV, FSF TV. Soit 9 chaînes actives.
 - DD Records Sénégal : un identifiant existe, mais son flux ne contient rien depuis juin 2025 ; à confirmer.
 - Médias testés le 1er décembre 2026 : Seneweb, Senego, Dakaractu, SeneNews, wiwsport, Leral, Le Quotidien (403 par moments). En échec : APS (403), Emedia (certificat), Dakarbuzz (522).
 - Google Trends couvre le Sénégal, mais surtout par des matchs européens : signal faible.

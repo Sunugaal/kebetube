@@ -3,7 +3,6 @@
  *
  *   npm run collecte                 dry run: prints what would be proposed
  *   npm run collecte -- --push       sends it to POST /api/ingest/video
- *   npm run collecte -- --proposed   also reads the channels still waiting for approval
  *
  * --push needs KEBETUBE_BASE_URL and KEBETUBE_API_KEY in the environment.
  */
@@ -17,7 +16,6 @@ interface Channel {
   category: string;
   mode: string;
   enabled: boolean;
-  proposed?: boolean;
 }
 
 interface Feed {
@@ -35,7 +33,7 @@ interface Sources {
 }
 
 const { values } = parseArgs({
-  options: { push: { type: 'boolean', default: false }, proposed: { type: 'boolean', default: false } },
+  options: { push: { type: 'boolean', default: false } },
 });
 
 async function fetchText(name: string, url: string): Promise<string> {
@@ -53,7 +51,7 @@ async function fetchText(name: string, url: string): Promise<string> {
 }
 
 const sources: Sources = JSON.parse(await readFile(new URL('./sources.json', import.meta.url), 'utf8'));
-const channels = sources.channels.filter((c) => c.channelId && (c.enabled || (values.proposed && c.proposed)));
+const channels = sources.channels.filter((c) => c.channelId && c.enabled);
 
 const videos = (
   await Promise.all(

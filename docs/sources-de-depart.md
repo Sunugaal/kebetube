@@ -34,6 +34,8 @@
 
 La priorité 2 regroupe des web TV qui publient beaucoup et reprennent parfois des vidéos d'autres chaînes. Elles servent à repérer les sujets : l'IA filtre, et on intègre de préférence la vidéo d'origine.
 
+Ajoutées le 1er décembre 2026, en priorité 1 : [Marodi TV](https://www.youtube.com/@maroditvprod) (séries), [wiwsport](https://www.youtube.com/@wiwsport) (sport), [Lutte TV](https://www.youtube.com/@LutteTV) (lutte) et [FSF TV](https://www.youtube.com/@fsfofficielle) (football, officiel).
+
 ## Comptes TikTok retenus
 
 | Priorité | Compte | Abonnés | Type (déduit du nom, à confirmer) |
