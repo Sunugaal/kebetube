@@ -5,7 +5,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 ## Fonctionnement
 
 1. **Lire** : RSS des chaînes YouTube, RSS de médias sénégalais, Google Trends SN. Aucune clé, aucun scraping. Un flux en panne est ignoré ; si aucune vidéo n'est lue, le workflow échoue pour être vu.
-2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle et faits divers (liste de mots, donc imparfaite).
+2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle, faits divers, drames et migration (liste de mots, donc imparfaite) ; les émissions entières (matinales, JT, Midi Show) ne sont pas proposées.
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
 4. **Mesurer (Top YouTube)** : une vidéo qui atteint 3 fois la médiane des vues des vidéos plus anciennes de sa chaîne (au moins 1 000 vues, 5 vidéos de recul) décolle : elle entre sans confirmation et pèse comme deux sources. Les vues viennent du flux RSS, donc sans clé ; le PRD prévoyait l'API. Les émissions quotidiennes sont ignorées.
 5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme. Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.

@@ -109,6 +109,13 @@ describe('selectCandidates', () => {
     expect(select(news, signals)).toHaveLength(15);
   });
 
+  it('écarte drames, migration et émissions génériques', () => {
+    for (const title of ['Midi Show - Mondial U17', 'Dans emmison matinale d sport', 'Un drame à Bargny', 'Immigration clandestine : le débat']) {
+      expect(select([video({ mode: 'direct', title })])).toEqual([]);
+    }
+    expect(select([video({ mode: 'direct', title: '4e édition du festival de rap' })])).toHaveLength(1);
+  });
+
   it('passe en religion les grands événements religieux', () => {
     expect(select([video({ mode: 'direct', title: 'Gamou : la ferveur' })])[0].category).toBe('religion');
   });
