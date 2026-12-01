@@ -1,0 +1,38 @@
+# CLAUDE.md — Kebetube
+
+Guide de référence pour les agents IA travaillant sur ce dépôt **public** (`Sunugaal/kebetube`).
+
+## Règles non négociables
+- **Dépôt public (open-source)** : ne jamais committer ni mentionner dans le code, les commentaires ou la doc des secrets, tokens, mots de passe, IPs de serveurs privés, identifiants internes ou URLs d'administration privées.
+- **Conformité CGU plateformes** : intégrer les vidéos via les lecteurs officiels (`youtube-nocookie`, lecteur TikTok) et oEmbed uniquement. Ne jamais réhéberger ni télécharger les flux vidéo (`yt-dlp` ou scraping interdits). Seules les miniatures TikTok (URLs signées éphémères) sont mises en cache (stockage S3/Garage ou `public/thumbnails/`).
+- **Curation humaine d'abord** : « Tout le monde propose, personne ne publie directement ». Les envois publics (`/app/proposer`, `/api/submissions`) créent des vidéos en statut `pending`.
+- **Vie privée** : aucun compte utilisateur requis, aucune IP stockée en clair (identifiant technique anonyme haché `kt_did` via HMAC uniquement).
+- **Travail multi-agents** :
+  - Travailler sur une branche dédiée (`feat/...`, `fix/...`, `docs/...`), jamais deux agents en parallèle sur `main`.
+  - Toute évolution majeure passe d'abord par une mise à jour de `docs/PRD.md` (ou une issue/PR documentée).
+  - Avant tout `push` vers `main` (auto-déployé en production), exécuter : `npm run lint`, `npm run typecheck`, `npm test` et `npm run build`.
+
+## Architecture
+- **Stack** : Next.js 16 (App Router, `output: "standalone"`), React 19, TypeScript, Tailwind CSS v4, Vitest, PostgreSQL (`pg`), S3 compatible Garage (`@aws-sdk/client-s3`).
+- **Couche d'accès données unique** : `src/lib/data.ts` est le seul module qui lit et écrit les données.
+  - Si `DATABASE_URL` est défini → PostgreSQL (`src/lib/db.ts` crée le schéma idempotent `trends`, `videos`, `video_trends`, `reactions`, `reports`, `search_logs` et importe les données de départ si les tables sont vides).
+  - Si `DATABASE_URL` est absent → repli automatique sur `src/data/trends.json` et `src/data/videos.json` (pratique en dev local et pour les tests unitaires `npm test`).
+- **Stockage miniatures TikTok** : `src/lib/storage.ts` + route `GET /api/thumbnails/[key]` (utilise `forcePathStyle: true` pour Garage/S3).
+- **Routes principales** :
+  - Pages publiques : `/`, `/app`, `/app/tendances`, `/app/tendances/[slug]`, `/app/video/[id]`, `/app/recherche`, `/app/createurs`, `/app/proposer`, `/privacy`, `/terms`.
+  - API publique : `/api/health`, `/api/submissions`, `/api/reactions`, `/api/reports`, `/api/card/trend/[slug]`, `/api/thumbnails/[key]`.
+  - API protégée par clé (`KEBETUBE_API_KEY`, pour n8n) : `POST /api/ingest/video`, `PATCH /api/ingest/video/[id]`.
+- **Open Graph & WhatsApp** : `src/lib/og.tsx` génère les aperçus `opengraph-image` (1200×630) et la carte statut WhatsApp verticale (`/api/card/trend/[slug]`, 1080×1920). Contrainte Satori : chaque `<div>` contenant plusieurs enfants ou expressions mixtes doit avoir `display: 'flex'`.
+
+## Commandes utiles
+```bash
+npm run dev          # Serveur local (repli JSON si DATABASE_URL absent)
+npm run lint         # ESLint
+npm run typecheck    # tsc --noEmit
+npm test             # Vitest (tests unitaires hors DB)
+npm run build        # Build Next.js standalone
+docker compose up -d --build   # Stack locale complète Next.js + PostgreSQL 17
+```
+
+## Variables d'environnement
+Voir `.env.example` (ne jamais modifier `.gitignore` pour committer un fichier `.env` réel).
