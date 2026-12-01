@@ -27,6 +27,8 @@ interface Sources {
   lookbackHours: number;
   maxVideos: number;
   maxPerChannel: number;
+  maxPerTopic: number;
+  reservedDirect: number;
   channels: Channel[];
   media: Feed[];
   googleTrends: Feed;

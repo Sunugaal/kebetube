@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "add-video": "node scripts/add-video.ts",
     "collecte": "node scripts/collecte/collect.ts",
+    "collecte:chaines": "node scripts/collecte/resolve-channels.ts",
     "collecte:n8n": "node scripts/collecte/build-n8n.mjs",
     "test": "vitest run"
   },

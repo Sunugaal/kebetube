@@ -7,7 +7,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 1. **Lire** : RSS des chaînes YouTube, RSS de médias sénégalais, Google Trends SN. Aucune clé, aucun scraping. Un flux en panne est ignoré ; si aucune vidéo n'est lue, le workflow échoue pour être vu.
 2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle et faits divers (liste de mots, donc imparfaite).
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
-4. **Proposer** : 15 vidéos au plus par passage, 3 par chaîne, les plus confirmées d'abord. La raison est écrite dans `moderation_reason`.
+4. **Proposer** : 15 vidéos au plus par passage, 3 par chaîne, 4 par sujet, les plus confirmées d'abord ; 4 places restent aux chaînes `direct` que personne ne confirme. La raison est écrite dans `moderation_reason`.
 
 ## Fichiers
 
@@ -16,6 +16,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 | `scripts/collecte/sources.json` | Chaînes, médias, réglages |
 | `scripts/collecte/core.mjs` | Lecture, filtre, recoupement (fonctions pures, testées) |
 | `scripts/collecte/collect.ts` | `npm run collecte` (essai à blanc) ou `npm run collecte -- --push` |
+| `scripts/collecte/resolve-channels.ts` | `npm run collecte:chaines` : identifiants `UC…` à partir des `@noms` |
 | `scripts/collecte/build-n8n.mjs` | `npm run collecte:n8n` génère `n8n/kebetube-collecte.json` ; un test refuse un fichier périmé |
 
 ## Installer dans n8n
@@ -28,9 +29,9 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 
 ## Sources
 
-- 5 des 25 chaînes retenues ont un identifiant `UC…` vérifié (titre du flux RSS). Les autres ont `channelId: null` et `enabled: false`, à compléter par l'API YouTube comme prévu dans le PRD.
-- 4 chaînes ajoutées le 1er décembre 2026, identifiant vérifié : Marodi TV, wiwsport, Lutte TV, FSF TV. Soit 9 chaînes actives.
-- DD Records Sénégal : un identifiant existe, mais son flux ne contient rien depuis juin 2025 ; à confirmer.
+- Les 25 chaînes retenues ont leur identifiant `UC…` (API YouTube, `channels.list`, 1 unité chacune). `npm run collecte:chaines` complète les suivantes ; la clé `YOUTUBE_API_KEY` ne sert qu'à ce script, ni l'app ni le workflow n8n ne la lisent.
+- 20 sont actives. 5 sont désactivées, sans vidéo depuis plus de 30 jours au 1er décembre 2026 : The Vibe Sénégal, DD Records Sénégal, Sweet Senegal, Teranga Senegal TS TV, ML Senegal.
+- 4 chaînes ajoutées le 1er décembre 2026 : Marodi TV, wiwsport, Lutte TV, FSF TV. Soit 24 chaînes actives.
 - Médias testés le 1er décembre 2026 : Seneweb, Senego, Dakaractu, SeneNews, wiwsport, Leral, Le Quotidien (403 par moments). En échec : APS (403), Emedia (certificat), Dakarbuzz (522).
 - Google Trends couvre le Sénégal, mais surtout par des matchs européens : signal faible.
 

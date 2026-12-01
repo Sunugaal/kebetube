@@ -22,7 +22,7 @@ export function buildWorkflow() {
     ...sources.media.map((m) => ({ kind: 'media', ...m })),
     { kind: 'google-trends', ...sources.googleTrends },
   ];
-  const { lookbackHours, maxVideos, maxPerChannel } = sources;
+  const { lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect } = sources;
 
   const sourcesCode = `const feeds = ${JSON.stringify(feeds, null, 2)};\nreturn feeds.map((json) => ({ json }));\n`;
   const selectCode =
@@ -42,7 +42,7 @@ $input.all().forEach((item, index) => {
   }
 });
 if (videos.length === 0) throw new Error('Aucune vidéo lue : flux RSS YouTube en panne ?');
-const candidates = selectCandidates({ videos, signals, now: new Date(), ...${JSON.stringify({ lookbackHours, maxVideos, maxPerChannel })} });
+const candidates = selectCandidates({ videos, signals, now: new Date(), ...${JSON.stringify({ lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect })} });
 return candidates.map((c) => ({ json: toIngestPayload(c) }));
 `;
 
