@@ -1,19 +1,6 @@
 import React from 'react';
-import Header from '@/components/Header';
-import BottomNav from '@/components/BottomNav';
+import AppShell from '@/components/AppShell';
 
-export default function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      <Header />
-      <main className="flex-1 pb-20">
-        {children}
-      </main>
-      <BottomNav />
-    </div>
-  );
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  return <AppShell>{children}</AppShell>;
 }

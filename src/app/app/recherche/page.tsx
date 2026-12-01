@@ -20,8 +20,8 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const empty = q && results.trends.length === 0 && results.videos.length === 0;
 
   return (
-    <div className="mx-auto max-w-md p-4">
-      <form action="/app/recherche" method="get" role="search" className="mb-6">
+    <div className="mx-auto max-w-6xl p-4 lg:p-6">
+      <form action="/app/recherche" method="get" role="search" className="mx-auto mb-6 max-w-2xl">
         <label htmlFor="q" className="sr-only">
           Rechercher
         </label>
@@ -45,9 +45,9 @@ export default async function SearchPage({ searchParams }: PageProps) {
       )}
 
       {results.trends.length > 0 && (
-        <section className="mb-6">
+        <section className="mb-8">
           <h2 className="mb-3 text-lg font-bold">Tendances</h2>
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {results.trends.map((t) => (
               <TrendCard key={t.slug} trend={t} videoCount={countFor(t.slug)} />
             ))}
@@ -58,9 +58,11 @@ export default async function SearchPage({ searchParams }: PageProps) {
       {results.videos.length > 0 && (
         <section>
           <h2 className="mb-3 text-lg font-bold">Vidéos</h2>
-          {results.videos.map((v) => (
-            <VideoCard key={v.id} video={v} />
-          ))}
+          <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {results.videos.map((v) => (
+              <VideoCard key={v.id} video={v} />
+            ))}
+          </div>
         </section>
       )}
     </div>

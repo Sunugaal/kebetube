@@ -12,7 +12,7 @@ export default function TrendCard({ trend, videoCount, compact = false }: { tren
   return (
     <Link
       href={`/app/tendances/${trend.slug}`}
-      className={`block rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md ${compact ? 'w-64 flex-shrink-0' : ''}`}
+      className={`block rounded-xl border border-gray-200 bg-white p-4 transition-shadow hover:shadow-md ${compact ? 'w-64 flex-shrink-0 md:w-auto' : ''}`}
     >
       <span className={`mb-2 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_COLORS[trend.status]}`}>
         {STATUS_LABELS[trend.status]}

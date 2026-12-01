@@ -9,7 +9,7 @@ export default async function ProposerPage() {
   const trends = await getTrends();
 
   return (
-    <div className="mx-auto max-w-md p-4">
+    <div className="mx-auto max-w-xl p-4 lg:p-8">
       <h1 className="mb-1 text-2xl font-bold">Proposer une vidéo</h1>
       <p className="mb-6 text-sm text-gray-600">
         Une vidéo YouTube ou TikTok fait parler au Sénégal ou dans la diaspora ? Partage le lien : les curateurs la
