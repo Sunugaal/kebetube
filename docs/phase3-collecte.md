@@ -28,6 +28,10 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 
 `POST /api/ingest/video` sans `status` : une vidéo nouvelle est créée en `pending`, une vidéo connue **garde son statut et sa catégorie**. Avant, la renvoyer sans statut la repassait en `pending`, donc la dépubliait. Avec un `status` explicite, rien ne change.
 
+## Rattachement aux tendances
+
+Quand une vidéo collectée est **créée**, l'app lui suggère une tendance active si son titre en partage deux mots significatifs (titre, accroche, hashtags) ou tous les mots du slug. En cas d'égalité, rien. Un lien retiré par un curateur ne revient pas. La vidéo reste `pending`.
+
 ## Sujets confirmés
 
 La collecte enregistre aussi les sujets portés par au moins deux sources dans la table `confirmed_topics`. Les curateurs y voient chaque matin quoi traiter ; rien n'est public. Un sujet déjà vu depuis moins de 7 jours (mêmes mots ou un titre en commun) est complété, sans perdre son statut.
@@ -49,4 +53,4 @@ La collecte enregistre aussi les sujets portés par au moins deux sources dans l
 ## Pas encore fait
 
 - Le critère de sortie de la phase 3 demande que la collecte tourne en production plusieurs matins de suite.
-- Rattachement aux tendances et extraction par IA.
+- Extraction par IA (plafond mensuel à fixer, voir le PRD).
