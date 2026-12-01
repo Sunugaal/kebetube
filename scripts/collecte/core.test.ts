@@ -4,6 +4,7 @@ import { parseTopics } from '../../src/lib/topics';
 import { OUTPUT, buildWorkflow, serialize } from './build-n8n.mjs';
 import {
   confirmedTopics,
+  freeSlots,
   isExcluded,
   keywords,
   parseRssFeed,
@@ -147,15 +148,36 @@ describe('workflow n8n', () => {
       pairedItem: { item: i },
     }));
     const run = new Function('$', '$input', code('Trier'));
-    const out = run(() => ({ all: () => feeds }), { all: () => responses }) as { json: Record<string, string> }[];
+    const nodeData = (pending: number) => (name: string) =>
+      name === 'Sources' ? { all: () => feeds } : { first: () => ({ json: { known: [], pending } }) };
+    expect(run(nodeData(15), { all: () => responses })).toEqual([]);
+    const out = run(nodeData(0), { all: () => responses }) as { json: Record<string, string> }[];
     expect(out.length).toBeGreaterThan(0);
     expect(out[0].json.url).toBe('https://www.youtube.com/watch?v=FPz7tMCy8S4');
     expect(out[0].json.status).toBeUndefined();
-    expect(() => run(() => ({ all: () => feeds }), { all: () => [] })).toThrow('panne');
+    expect(() => run(nodeData(0), { all: () => [] })).toThrow('panne');
 
     const topicsRun = new Function('$', '$input', code('Sujets confirmés'));
     const [sent] = topicsRun(() => ({ all: () => feeds }), { all: () => responses }) as { json: unknown }[];
     expect(parseTopics(sent.json)?.length).toBeGreaterThan(0);
+  });
+});
+
+describe('file d’attente', () => {
+  it('réduit puis arrête les propositions quand la curation prend du retard', () => {
+    const at = (pending: number) => freeSlots({ maxVideos: 5, maxPending: 15, pending });
+    expect([0, 10, 12, 15, 40].map(at)).toEqual([5, 5, 3, 0, 0]);
+  });
+
+  it('ne propose rien sans place', () => {
+    const videos = [video({ mode: 'direct' })];
+    expect(selectCandidates({ videos, signals: [], now, lookbackHours: 18, maxVideos: 0, maxPerChannel: 2, maxPerTopic: 2, reservedDirect: 1, minRatio: 3, minViews: 1000 })).toEqual([]);
+  });
+
+  it('saute une vidéo déjà connue et prend la suivante', () => {
+    const videos = [video({ mode: 'direct', views: 9 }), video({ id: 'bbbbbbbbbbb', mode: 'direct', title: 'Autre clip' })];
+    const kept = selectCandidates({ videos, signals: [], now, lookbackHours: 18, maxVideos: 1, maxPerChannel: 2, maxPerTopic: 2, reservedDirect: 1, minRatio: 3, minViews: 1000, known: ['yt-abcdefghijk'] });
+    expect(kept.map((v) => v.id)).toEqual(['bbbbbbbbbbb']);
   });
 });
 

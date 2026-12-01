@@ -8,7 +8,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle et faits divers (liste de mots, donc imparfaite).
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
 4. **Mesurer (Top YouTube)** : une vidéo qui atteint 3 fois la médiane des vues des vidéos plus anciennes de sa chaîne (au moins 1 000 vues, 5 vidéos de recul) décolle : elle entre sans confirmation et pèse comme deux sources. Les vues viennent du flux RSS, donc sans clé ; le PRD prévoyait l'API. Les émissions quotidiennes sont ignorées.
-5. **Proposer** : 15 vidéos au plus par passage, 3 par chaîne, 4 par sujet, les plus confirmées d'abord ; 4 places restent aux chaînes `direct` que personne ne confirme. La raison est écrite dans `moderation_reason`.
+5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme. Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. La raison est écrite dans `moderation_reason`.
 
 ## Fichiers
 
@@ -22,7 +22,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 
 ## Installer dans n8n
 
-Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans le nœud « Proposer à Kebetube », lui associer un identifiant *Header Auth* (`Authorization` : `Bearer <KEBETUBE_API_KEY>`), lancer une fois à la main, puis activer. Déployer d'abord la correction d'ingestion ci-dessous.
+Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans « File d’attente », « Proposer à Kebetube » et « Enregistrer les sujets », leur associer un identifiant *Header Auth* (`Authorization` : `Bearer <KEBETUBE_API_KEY>`), lancer une fois à la main, puis activer. Ne pas l'associer à « Lire les flux », qui enverrait la clé à des tiers. Déployer d'abord la correction d'ingestion ci-dessous.
 
 ## Changement d'API
 
@@ -31,6 +31,8 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 ## Rattachement aux tendances
 
 Quand une vidéo collectée est **créée**, l'app lui suggère une tendance active si son titre en partage deux mots significatifs (titre, accroche, hashtags) ou tous les mots du slug. En cas d'égalité, rien. Un lien retiré par un curateur ne revient pas. La vidéo reste `pending`.
+
+`GET /api/ingest/queue` (clé requise) renvoie les identifiants connus et le nombre de vidéos en attente.
 
 ## Sujets confirmés
 

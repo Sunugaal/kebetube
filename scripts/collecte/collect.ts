@@ -8,7 +8,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { confirmedTopics, parseRssFeed, parseYouTubeFeed, selectCandidates, toIngestPayload } from './core.mjs';
+import { confirmedTopics, freeSlots, parseRssFeed, parseYouTubeFeed, selectCandidates, toIngestPayload } from './core.mjs';
 
 interface Channel {
   name: string;
@@ -26,6 +26,7 @@ interface Feed {
 interface Sources {
   lookbackHours: number;
   maxVideos: number;
+  maxPending: number;
   maxPerChannel: number;
   maxPerTopic: number;
   reservedDirect: number;
@@ -74,23 +75,44 @@ const signals = (
   )
 ).flat();
 
+const base = process.env.KEBETUBE_BASE_URL?.replace(/\/$/, '') ?? '';
+const key = process.env.KEBETUBE_API_KEY ?? '';
+let queue: { known: string[]; pending: number } = { known: [], pending: 0 };
+if (values.push) {
+  if (!base || !key) {
+    console.error('✗ --push demande KEBETUBE_BASE_URL et KEBETUBE_API_KEY.');
+    process.exit(1);
+  }
+  const res = await fetch(`${base}/api/ingest/queue`, {
+    headers: { authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) {
+    console.error(`✗ file d’attente : HTTP ${res.status}`);
+    process.exit(1);
+  }
+  queue = (await res.json()) as typeof queue;
+}
+
 const now = new Date();
-const candidates = selectCandidates({ ...sources, videos, signals, now });
+const candidates = selectCandidates({
+  ...sources,
+  maxVideos: freeSlots({ ...sources, pending: queue.pending }),
+  known: queue.known,
+  videos,
+  signals,
+  now,
+});
 const topics = confirmedTopics({ videos, signals, now, lookbackHours: sources.lookbackHours });
 
 console.log(`${channels.length} chaînes, ${videos.length} vidéos lues, ${signals.length} signaux`);
+if (values.push) console.log(`${queue.pending} en attente de curation (arrêt à ${sources.maxPending})`);
 console.log(`\nSujets confirmés par au moins deux sources :`);
 for (const t of topics) console.log(`- ${t.words.join(' ')} (${t.sources.join(', ')}) : ${t.titles[0]}`);
 console.log(`\nVidéos proposées (${candidates.length}) :`);
 for (const c of candidates) console.log(`- [${c.category}] ${c.title} — ${c.url} — ${toIngestPayload(c).moderationReason}`);
 
 if (values.push) {
-  const base = process.env.KEBETUBE_BASE_URL?.replace(/\/$/, '');
-  const key = process.env.KEBETUBE_API_KEY;
-  if (!base || !key) {
-    console.error('✗ --push demande KEBETUBE_BASE_URL et KEBETUBE_API_KEY.');
-    process.exit(1);
-  }
   let failed = 0;
   try {
     const res = await fetch(`${base}/api/ingest/topics`, {

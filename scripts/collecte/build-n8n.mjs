@@ -22,7 +22,7 @@ export function buildWorkflow() {
     ...sources.media.map((m) => ({ kind: 'media', ...m })),
     { kind: 'google-trends', ...sources.googleTrends },
   ];
-  const { lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews } = sources;
+  const { lookbackHours, maxVideos, maxPending, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews } = sources;
 
   const sourcesCode = `const feeds = ${JSON.stringify(feeds, null, 2)};\nreturn feeds.map((json) => ({ json }));\n`;
   // Shared by both Code nodes: turn the raw responses into videos and signals.
@@ -45,7 +45,9 @@ $input.all().forEach((item, index) => {
     readFeeds +
     `
 if (videos.length === 0) throw new Error('Aucune vidéo lue : flux RSS YouTube en panne ?');
-const candidates = selectCandidates({ videos, signals, now: new Date(), ...${JSON.stringify({ lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews })} });
+const { known, pending } = $('File d’attente').first().json;
+const slots = freeSlots({ maxVideos: ${maxVideos}, maxPending: ${maxPending}, pending });
+const candidates = selectCandidates({ videos, signals, now: new Date(), known, maxVideos: slots, ...${JSON.stringify({ lookbackHours, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews })} });
 return candidates.map((c) => ({ json: toIngestPayload(c) }));
 `;
   const topicsCode =
@@ -70,6 +72,13 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
     nodes: [
       node('horaire', '11 h et 18 h (Dakar)', 'scheduleTrigger', 1.2, 0, {
         rule: { interval: [{ field: 'cronExpression', expression: '0 11,18 * * *' }] },
+      }),
+      // A failure here stops the run: without the queue we could flood the curators.
+      node('file', 'File d’attente', 'httpRequest', 4.2, 110, {
+        url: 'https://VOTRE-INSTANCE/api/ingest/queue',
+        authentication: 'genericCredentialType',
+        genericAuthType: 'httpHeaderAuth',
+        options: { timeout: 30000 },
       }),
       node('sources', 'Sources', 'code', 2, 220, { jsCode: sourcesCode }),
       node(
@@ -130,7 +139,8 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
       ),
     ],
     connections: {
-      '11 h et 18 h (Dakar)': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
+      '11 h et 18 h (Dakar)': { main: [[{ node: 'File d’attente', type: 'main', index: 0 }]] },
+      'File d’attente': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
       Sources: { main: [[{ node: 'Lire les flux', type: 'main', index: 0 }]] },
       'Lire les flux': {
         main: [

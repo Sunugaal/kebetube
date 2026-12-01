@@ -21,7 +21,7 @@ Guide de référence pour les agents IA travaillant sur ce dépôt **public** (`
 - **Routes principales** :
   - Pages publiques : `/`, `/app`, `/app/tendances`, `/app/tendances/[slug]`, `/app/video/[id]`, `/app/recherche`, `/app/createurs`, `/app/proposer`, `/privacy`, `/terms`.
   - API publique : `/api/health`, `/api/submissions`, `/api/reactions`, `/api/reports`, `/api/card/trend/[slug]`, `/api/thumbnails/[key]`.
-  - API protégée par clé (`KEBETUBE_API_KEY`, pour n8n) : `POST /api/ingest/video`, `PATCH /api/ingest/video/[id]`, `GET`/`POST /api/ingest/topics`, `PATCH /api/ingest/topics/[id]`.
+  - API protégée par clé (`KEBETUBE_API_KEY`, pour n8n) : `POST /api/ingest/video`, `PATCH /api/ingest/video/[id]`, `GET /api/ingest/queue`, `GET`/`POST /api/ingest/topics`, `PATCH /api/ingest/topics/[id]`.
 - **Open Graph & WhatsApp** : `src/lib/og.tsx` génère les aperçus `opengraph-image` (1200×630) et la carte statut WhatsApp verticale (`/api/card/trend/[slug]`, 1080×1920). Contrainte Satori : chaque `<div>` contenant plusieurs enfants ou expressions mixtes doit avoir `display: 'flex'`.
 
 ## Commandes utiles
