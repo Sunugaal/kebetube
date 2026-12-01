@@ -24,7 +24,7 @@ const EXCLUDED = new Set(
     'elections electoral dissolution decret lfr fmi budget politique politiques parquet tribunal procureur justice ' +
     'meurtre meurtrier assassinat assassine viol violee poignarde tue tuee cadavre meurt deces drogue cocaine crack arrete arrestation ' +
     'interpelle interpellations naufrage migrants pirogue barca barsakh mort morte suicide scandale homosexuel ' +
-    'homosexuels sextape').split(' '),
+    'homosexuels sextape revue').split(' '),
 );
 
 const RELIGION = new Set('gamou magal ziarra tabaski korite tamkharit ramadan serigne khalif mosquee touba tivaouane'.split(' '));

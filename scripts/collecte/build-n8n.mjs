@@ -25,9 +25,8 @@ export function buildWorkflow() {
   const { lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect } = sources;
 
   const sourcesCode = `const feeds = ${JSON.stringify(feeds, null, 2)};\nreturn feeds.map((json) => ({ json }));\n`;
-  const selectCode =
-    read('./core.mjs').replace(/^export /gm, '') +
-    `
+  // Shared by both Code nodes: turn the raw responses into videos and signals.
+  const readFeeds = `
 const feeds = $('Sources').all().map((i) => i.json);
 const videos = [];
 const signals = [];
@@ -40,10 +39,20 @@ $input.all().forEach((item, index) => {
   } else {
     signals.push(...parseRssFeed(xml).map((s) => ({ ...s, source: feed.name, kind: feed.kind })));
   }
-});
+});`;
+  const selectCode =
+    read('./core.mjs').replace(/^export /gm, '') +
+    readFeeds +
+    `
 if (videos.length === 0) throw new Error('Aucune vidéo lue : flux RSS YouTube en panne ?');
 const candidates = selectCandidates({ videos, signals, now: new Date(), ...${JSON.stringify({ lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect })} });
 return candidates.map((c) => ({ json: toIngestPayload(c) }));
+`;
+  const topicsCode =
+    read('./core.mjs').replace(/^export /gm, '') +
+    readFeeds +
+    `
+return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lookbackHours: ${lookbackHours} }) } }];
 `;
 
   const node = (id, name, type, typeVersion, x, parameters, extra = {}) => ({
@@ -100,11 +109,38 @@ return candidates.map((c) => ({ json: toIngestPayload(c) }));
         },
         { onError: 'continueRegularOutput' },
       ),
+      node('sujets', 'Sujets confirmés', 'code', 2, 660, { jsCode: topicsCode }, { position: [660, 200] }),
+      node(
+        'envoi-sujets',
+        'Enregistrer les sujets',
+        'httpRequest',
+        4.2,
+        880,
+        {
+          method: 'POST',
+          url: 'https://VOTRE-INSTANCE/api/ingest/topics',
+          authentication: 'genericCredentialType',
+          genericAuthType: 'httpHeaderAuth',
+          sendBody: true,
+          specifyBody: 'json',
+          jsonBody: '={{ JSON.stringify($json) }}',
+          options: { timeout: 30000 },
+        },
+        { position: [880, 200] },
+      ),
     ],
     connections: {
       '11 h et 18 h (Dakar)': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
       Sources: { main: [[{ node: 'Lire les flux', type: 'main', index: 0 }]] },
-      'Lire les flux': { main: [[{ node: 'Trier', type: 'main', index: 0 }]] },
+      'Lire les flux': {
+        main: [
+          [
+            { node: 'Trier', type: 'main', index: 0 },
+            { node: 'Sujets confirmés', type: 'main', index: 0 },
+          ],
+        ],
+      },
+      'Sujets confirmés': { main: [[{ node: 'Enregistrer les sujets', type: 'main', index: 0 }]] },
       Trier: { main: [[{ node: 'Proposer à Kebetube', type: 'main', index: 0 }]] },
     },
     settings: { executionOrder: 'v1', timezone: 'Africa/Dakar' },

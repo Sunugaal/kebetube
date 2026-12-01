@@ -2,7 +2,7 @@
  * Run the collection once, outside n8n.
  *
  *   npm run collecte                 dry run: prints what would be proposed
- *   npm run collecte -- --push       sends it to POST /api/ingest/video
+ *   npm run collecte -- --push       sends it to POST /api/ingest/video and /api/ingest/topics
  *
  * --push needs KEBETUBE_BASE_URL and KEBETUBE_API_KEY in the environment.
  */
@@ -90,6 +90,20 @@ if (values.push) {
     process.exit(1);
   }
   let failed = 0;
+  try {
+    const res = await fetch(`${base}/api/ingest/topics`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ topics }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${text.slice(0, 200)}`);
+    console.log(`\nSujets : ${text}`);
+  } catch (err) {
+    process.exitCode = 1;
+    console.error(`✗ sujets : ${err instanceof Error ? err.message : String(err)}`);
+  }
   for (const c of candidates) {
     try {
       const res = await fetch(`${base}/api/ingest/video`, {

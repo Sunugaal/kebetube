@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parseTopics } from '../../src/lib/topics';
 import { OUTPUT, buildWorkflow, serialize } from './build-n8n.mjs';
 import {
   confirmedTopics,
@@ -150,5 +151,9 @@ describe('workflow n8n', () => {
     expect(out[0].json.url).toBe('https://www.youtube.com/watch?v=FPz7tMCy8S4');
     expect(out[0].json.status).toBeUndefined();
     expect(() => run(() => ({ all: () => feeds }), { all: () => [] })).toThrow('panne');
+
+    const topicsRun = new Function('$', '$input', code('Sujets confirmés'));
+    const [sent] = topicsRun(() => ({ all: () => feeds }), { all: () => responses }) as { json: unknown }[];
+    expect(parseTopics(sent.json)?.length).toBeGreaterThan(0);
   });
 });

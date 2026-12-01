@@ -27,6 +27,16 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 
 `POST /api/ingest/video` sans `status` : une vidéo nouvelle est créée en `pending`, une vidéo connue **garde son statut et sa catégorie**. Avant, la renvoyer sans statut la repassait en `pending`, donc la dépubliait. Avec un `status` explicite, rien ne change.
 
+## Sujets confirmés
+
+La collecte enregistre aussi les sujets portés par au moins deux sources dans la table `confirmed_topics`. Les curateurs y voient chaque matin quoi traiter ; rien n'est public. Un sujet déjà vu depuis moins de 7 jours (mêmes mots ou un titre en commun) est complété, sans perdre son statut.
+
+| Route (clé requise) | Rôle |
+| --- | --- |
+| `POST /api/ingest/topics` | `{ "topics": [{ words, sources, titles }] }`, 50 au plus |
+| `GET /api/ingest/topics?status=new&hours=24` | Sujets à traiter, les plus confirmés d'abord |
+| `PATCH /api/ingest/topics/<id>` | `{ "status": "new" \| "used" \| "ignored" }` |
+
 ## Sources
 
 - Les 25 chaînes retenues ont leur identifiant `UC…` (API YouTube, `channels.list`, 1 unité chacune). `npm run collecte:chaines` complète les suivantes ; la clé `YOUTUBE_API_KEY` ne sert qu'à ce script, ni l'app ni le workflow n8n ne la lisent.
@@ -37,5 +47,5 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 
 ## Pas encore fait
 
-- Les sujets confirmés ne sont qu'affichés par `npm run collecte` : il n'existe pas de table pour les stocker, donc le critère de sortie de la phase 3 n'est pas atteint.
+- Le critère de sortie de la phase 3 demande que la collecte tourne en production plusieurs matins de suite.
 - Rattachement aux tendances, extraction par IA, Top YouTube et Santé.
