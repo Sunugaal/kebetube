@@ -8,7 +8,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle et faits divers (liste de mots, donc imparfaite).
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
 4. **Mesurer (Top YouTube)** : une vidéo qui atteint 3 fois la médiane des vues des vidéos plus anciennes de sa chaîne (au moins 1 000 vues, 5 vidéos de recul) décolle : elle entre sans confirmation et pèse comme deux sources. Les vues viennent du flux RSS, donc sans clé ; le PRD prévoyait l'API. Les émissions quotidiennes sont ignorées.
-5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme. Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. La raison est écrite dans `moderation_reason`.
+5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme. Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.
 
 ## Fichiers
 
@@ -32,7 +32,7 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 
 Quand une vidéo collectée est **créée**, l'app lui suggère une tendance active si son titre en partage deux mots significatifs (titre, accroche, hashtags) ou tous les mots du slug. En cas d'égalité, rien. Un lien retiré par un curateur ne revient pas. La vidéo reste `pending`.
 
-`GET /api/ingest/queue` (clé requise) renvoie les identifiants connus et le nombre de vidéos en attente.
+`GET /api/ingest/queue` (clé requise) renvoie les identifiants connus, le nombre de vidéos collectées en attente (`pending`) et celui des envois publics en attente (`submitted`).
 
 ## Sujets confirmés
 
