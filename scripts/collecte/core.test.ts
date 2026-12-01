@@ -11,6 +11,7 @@ import {
   selectCandidates,
   sharedKeywords,
   toIngestPayload,
+  velocity,
 } from './core.mjs';
 
 const now = new Date('2026-12-01T10:00:00Z');
@@ -28,7 +29,7 @@ const video = (over: Record<string, unknown> = {}) => ({
 });
 const signal = (title: string, source = 'Média', hoursAgo = 3) => ({ title, url: '', publishedAt: at(hoursAgo), source, kind: 'media' });
 const select = (videos: ReturnType<typeof video>[], signals: ReturnType<typeof signal>[] = []) =>
-  selectCandidates({ videos, signals, now, lookbackHours: 18, maxVideos: 15, maxPerChannel: 3, maxPerTopic: 4, reservedDirect: 4 });
+  selectCandidates({ videos, signals, now, lookbackHours: 18, maxVideos: 15, maxPerChannel: 3, maxPerTopic: 4, reservedDirect: 4, minRatio: 3, minViews: 1000 });
 
 describe('lecture des flux', () => {
   it('lit un flux YouTube et ignore les entrées sans identifiant valide', () => {
@@ -155,5 +156,36 @@ describe('workflow n8n', () => {
     const topicsRun = new Function('$', '$input', code('Sujets confirmés'));
     const [sent] = topicsRun(() => ({ all: () => feeds }), { all: () => responses }) as { json: unknown }[];
     expect(parseTopics(sent.json)?.length).toBeGreaterThan(0);
+  });
+});
+
+describe('velocity', () => {
+  const older = (views: number, n = 5) =>
+    Array.from({ length: n }, (_, i) => video({ id: `old${i}`, title: `vieux${i} sujet${i}`, publishedAt: at(40 + i), views }));
+  const opts = { minRatio: 3, minViews: 1000 };
+
+  it('repère une vidéo qui dépasse nettement sa chaîne', () => {
+    expect(velocity([video({ views: 4000 }), ...older(1000)], opts).get('abcdefghijk')).toBe(4);
+    expect(velocity([video({ views: 2000 }), ...older(1000)], opts).size).toBe(0);
+  });
+
+  it('exige assez d’historique et de vues, et ignore les émissions quotidiennes', () => {
+    expect(velocity([video({ views: 4000 }), ...older(1000, 4)], opts).size).toBe(0);
+    expect(velocity([video({ views: 900 }), ...older(1)], opts).size).toBe(0);
+    expect(velocity([video({ views: 9000, title: 'Le journal télévisé de 20h' }), ...older(1000)], opts).size).toBe(0);
+  });
+
+  it('ne compare pas avec une autre chaîne', () => {
+    expect(velocity([video({ views: 4000 }), ...older(1000).map((v) => ({ ...v, channel: 'B' }))], opts).size).toBe(0);
+  });
+
+  it('fait entrer une vidéo généraliste sans confirmation et l’explique', () => {
+    const [kept] = select([video({ views: 4000 }), ...older(1000)]);
+    expect(kept.boost).toBe(4);
+    expect(toIngestPayload(kept).moderationReason).toContain('4 fois les vues habituelles');
+  });
+
+  it('ne contourne pas la charte', () => {
+    expect(select([video({ views: 4000, title: 'Sonko répond' }), ...older(1000)])).toEqual([]);
   });
 });
