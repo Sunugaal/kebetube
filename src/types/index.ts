@@ -57,3 +57,17 @@ export interface ReactionCounts {
   deja_vu: number;
   userReaction: ReactionKind | null;
 }
+
+export type TopicStatus = 'new' | 'used' | 'ignored';
+
+/** A subject carried by at least two sources, proposed to the curators (never shown publicly). */
+export interface ConfirmedTopic {
+  id: number;
+  title: string;
+  words: string[];
+  sources: string[];
+  titles: string[];
+  status: TopicStatus;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}

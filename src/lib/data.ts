@@ -11,7 +11,19 @@ import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
 import { resolveVideoFromLink } from '@/lib/oembed';
 import { persistTikTokThumbnail } from '@/lib/storage';
-import type { Category, Creator, ReactionCounts, ReactionKind, Trend, TrendStatus, Video, VideoStatus } from '@/types';
+import type { TopicInput } from '@/lib/topics';
+import type {
+  Category,
+  ConfirmedTopic,
+  Creator,
+  ReactionCounts,
+  ReactionKind,
+  TopicStatus,
+  Trend,
+  TrendStatus,
+  Video,
+  VideoStatus,
+} from '@/types';
 
 const staticVideos = videosData as Video[];
 const staticTrends = trendsData as Trend[];
@@ -537,4 +549,106 @@ export async function addReport(
     hidden = true;
   }
   return { reportCount, hidden };
+}
+
+const TOPIC_MERGE_DAYS = 7;
+
+interface TopicRow {
+  id: number;
+  title: string;
+  words: unknown;
+  sources: unknown;
+  titles: unknown;
+  status: TopicStatus;
+  first_seen_at: Date | string;
+  last_seen_at: Date | string;
+}
+
+function mapTopic(row: TopicRow): ConfirmedTopic {
+  return {
+    id: row.id,
+    title: row.title,
+    words: parseStringArray(row.words),
+    sources: parseStringArray(row.sources),
+    titles: parseStringArray(row.titles),
+    status: row.status,
+    firstSeenAt: toIso(row.first_seen_at),
+    lastSeenAt: toIso(row.last_seen_at),
+  };
+}
+
+const union = (a: string[], b: string[], max: number) => [...new Set([...a, ...b])].slice(0, max);
+
+/**
+ * Store the subjects found by one collection. A subject seen in the last days (same words, or a
+ * title in common) is completed instead of duplicated, and keeps the curator's status.
+ */
+export async function upsertConfirmedTopics(topics: TopicInput[]): Promise<{ created: number; updated: number }> {
+  if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
+  await ensureSchema();
+  const client = await getPool().connect();
+  let created = 0;
+  let updated = 0;
+  try {
+    await client.query('BEGIN');
+    // Two collections at once must not create the same subject twice.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('confirmed_topics'))");
+    for (const topic of topics) {
+      const words = [...topic.words].sort();
+      const { rows } = await client.query<TopicRow>(
+        `SELECT * FROM confirmed_topics
+         WHERE last_seen_at > NOW() - make_interval(days => $3)
+           AND (words = $1::jsonb OR titles ?| $2::text[])
+         ORDER BY last_seen_at DESC, id LIMIT 1`,
+        [JSON.stringify(words), topic.titles, TOPIC_MERGE_DAYS],
+      );
+      const known = rows[0] ? mapTopic(rows[0]) : null;
+      if (known) {
+        await client.query(
+          `UPDATE confirmed_topics SET sources = $2::jsonb, titles = $3::jsonb, last_seen_at = NOW() WHERE id = $1`,
+          [
+            known.id,
+            JSON.stringify(union(known.sources, topic.sources, 30)),
+            JSON.stringify(union(topic.titles, known.titles, 30)),
+          ],
+        );
+        updated += 1;
+      } else {
+        await client.query(
+          `INSERT INTO confirmed_topics (title, words, sources, titles) VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb)`,
+          [topic.titles[0], JSON.stringify(words), JSON.stringify(topic.sources), JSON.stringify(topic.titles)],
+        );
+        created += 1;
+      }
+    }
+    await client.query('COMMIT');
+    return { created, updated };
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+export async function getConfirmedTopics(status: TopicStatus, hours: number): Promise<ConfirmedTopic[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const { rows } = await getPool().query<TopicRow>(
+    `SELECT * FROM confirmed_topics
+     WHERE status = $1 AND last_seen_at > NOW() - make_interval(hours => $2)
+     ORDER BY jsonb_array_length(sources) DESC, last_seen_at DESC LIMIT 50`,
+    [status, hours],
+  );
+  return rows.map(mapTopic);
+}
+
+export async function setTopicStatus(id: number, status: TopicStatus): Promise<ConfirmedTopic | null> {
+  if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
+  await ensureSchema();
+  const { rows } = await getPool().query<TopicRow>(
+    'UPDATE confirmed_topics SET status = $2 WHERE id = $1 RETURNING *',
+    [id, status],
+  );
+  return rows[0] ? mapTopic(rows[0]) : null;
 }

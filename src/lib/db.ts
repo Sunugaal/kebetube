@@ -91,9 +91,21 @@ CREATE TABLE IF NOT EXISTS search_logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS confirmed_topics (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  words JSONB NOT NULL DEFAULT '[]'::jsonb,
+  sources JSONB NOT NULL DEFAULT '[]'::jsonb,
+  titles JSONB NOT NULL DEFAULT '[]'::jsonb,
+  status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new', 'used', 'ignored')),
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS idx_videos_status_added ON videos (status, added_at DESC);
 CREATE INDEX IF NOT EXISTS idx_video_trends_slug ON video_trends (trend_slug);
 CREATE INDEX IF NOT EXISTS idx_reactions_target ON reactions (target_type, target_id);
+CREATE INDEX IF NOT EXISTS idx_confirmed_topics_seen ON confirmed_topics (last_seen_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_type, target_id);
 `;
 
