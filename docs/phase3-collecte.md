@@ -48,7 +48,7 @@ La collecte enregistre aussi les sujets portés par au moins deux sources dans l
 
 - Les 25 chaînes retenues ont leur identifiant `UC…` (API YouTube, `channels.list`, 1 unité chacune). `npm run collecte:chaines` complète les suivantes ; la clé `YOUTUBE_API_KEY` ne sert qu'à ce script, ni l'app ni le workflow n8n ne la lisent.
 - 20 sont actives. 5 sont désactivées, sans vidéo depuis plus de 30 jours au 1er décembre 2026 : The Vibe Sénégal, DD Records Sénégal, Sweet Senegal, Teranga Senegal TS TV, ML Senegal.
-- 4 chaînes ajoutées le 1er décembre 2026 : Marodi TV, wiwsport, Lutte TV, FSF TV. Soit 24 chaînes actives.
+- 7 chaînes ajoutées le 1er décembre 2026 : Marodi TV, wiwsport, Lutte TV, FSF TV, puis Pape Sidy Fall (à confirmer par une autre source), Lagocomedy Sénégal (humour) et RAP221 (musique). Soit 27 chaînes actives.
 - Médias testés le 1er décembre 2026 : Seneweb, Senego, Dakaractu, SeneNews, wiwsport, Leral, Le Quotidien (403 par moments). En échec : APS (403), Emedia (certificat), Dakarbuzz (522).
 - Google Trends couvre le Sénégal, mais surtout par des matchs européens : signal faible.
 

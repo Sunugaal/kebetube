@@ -268,6 +268,33 @@
       "mode": "direct",
       "priority": 1,
       "enabled": true
+    },
+    {
+      "name": "Pape Sidy Fall",
+      "handle": "@papesidyfallsn",
+      "channelId": "UCLIqZjKiZRdlxTqGf4f9-aw",
+      "category": "culture",
+      "mode": "corrobore",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "Lagocomedy Sénégal",
+      "handle": "@lagocomedysenegal5527",
+      "channelId": "UCVoFS6VXaYgVoj3vJlvDnpg",
+      "category": "humour",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": true
+    },
+    {
+      "name": "RAP221",
+      "handle": "@rap221",
+      "channelId": "UCcwGYg6V0a-1S8OIdDUoddw",
+      "category": "musique",
+      "mode": "direct",
+      "priority": 1,
+      "enabled": true
     }
   ],
   "media": [
