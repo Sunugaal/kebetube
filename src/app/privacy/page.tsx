@@ -16,6 +16,10 @@ export default function PrivacyPage() {
           Aucune adresse IP n’est stockée en clair.
         </p>
         <p>
+          Le formulaire de proposition peut afficher une vérification anti-robot de Cloudflare (Turnstile). Dans ce cas,
+          Cloudflare reçoit les données techniques de votre navigateur, dont son adresse IP, sur cette page uniquement.
+        </p>
+        <p>
           Les recherches saisies dans la barre de recherche sont journalisées de façon anonyme afin d’identifier les
           sujets manquants au catalogue.
         </p>

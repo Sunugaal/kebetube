@@ -7,6 +7,7 @@
  */
 import videosData from '@/data/videos.json';
 import trendsData from '@/data/trends.json';
+import type { PoolClient } from 'pg';
 import { suggestTrend } from '@/lib/attach';
 import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
@@ -33,6 +34,7 @@ const byNewest = (a: Video, b: Video) => b.addedAt.localeCompare(a.addedAt);
 const STATUS_ORDER: Record<TrendStatus, number> = { montante: 0, 'au-pic': 1, retombee: 2 };
 const REPORT_AUTO_HIDE_THRESHOLD = 3;
 const DAILY_SUBMISSION_LIMIT = 10;
+const DEFAULT_HOURLY_SUBMISSIONS = 30;
 
 function parseStringArray(value: unknown): string[] {
   if (Array.isArray(value)) return value.map((v) => String(v));
@@ -277,6 +279,18 @@ export async function logSearch(query: string, resultCount: number): Promise<voi
   }
 }
 
+/** All devices together: the per-device limit alone is bypassed by clearing a cookie. */
+async function refuseWhenFlooded(db: Pick<PoolClient, 'query'>): Promise<void> {
+  const configured = Number(process.env.SUBMISSIONS_PER_HOUR);
+  const limit = Number.isInteger(configured) && configured > 0 ? configured : DEFAULT_HOURLY_SUBMISSIONS;
+  const { rows } = await db.query<{ cnt: string }>(
+    `SELECT COUNT(*) AS cnt FROM videos WHERE submitted_by_hash IS NOT NULL AND added_at > NOW() - INTERVAL '1 hour'`,
+  );
+  if (Number(rows[0]?.cnt ?? 0) >= limit) {
+    throw new Error('Limite d’envois atteinte pour le moment : beaucoup de vidéos arrivent. Réessaie dans une heure.');
+  }
+}
+
 export async function submitVideo(input: {
   url: string;
   category: Category;
@@ -300,6 +314,8 @@ export async function submitVideo(input: {
     throw new Error('Limite quotidienne d’envois atteinte. Réessaie demain.');
   }
 
+  await refuseWhenFlooded(pool); // before calling the platform
+
   const resolved = await resolveVideoFromLink(input.url);
 
   const { rows: existing } = await pool.query<{ id: string; status: VideoStatus }>(
@@ -319,6 +335,9 @@ export async function submitVideo(input: {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Again under a lock: simultaneous submissions must not all pass the first check.
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('submissions'))");
+    await refuseWhenFlooded(client);
     const { rows } = await client.query<VideoRow>(
       `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, submitted_by_hash)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pending', $11)
