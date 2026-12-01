@@ -115,6 +115,34 @@ export function sharedKeywords(a, b) {
   return shared.length >= 2 ? shared : [];
 }
 
+/** Daily shows beat the channel's usual views every day: that is a habit, not a trend. */
+const ROUTINE = /\b(journal televise|jt|xibaar|matinale|kenkelibaa|edition)\b/;
+const MIN_BASELINE = 5;
+
+/**
+ * How many times a video beats its channel: its views over the median views of the older videos of
+ * the same feed. Older videos had more time to be seen, so a fresh one above them is taking off.
+ * Uses the views already in the RSS feed (no key, no quota). Returns Map(video id → ratio).
+ */
+export function velocity(videos, { minRatio, minViews }) {
+  const byChannel = new Map();
+  for (const v of videos) byChannel.set(v.channel, [...(byChannel.get(v.channel) ?? []), v]);
+
+  const boosted = new Map();
+  for (const list of byChannel.values()) {
+    for (const v of list) {
+      const older = list
+        .filter((o) => o.publishedAt < v.publishedAt)
+        .map((o) => o.views)
+        .sort((a, b) => a - b);
+      if (older.length < MIN_BASELINE || v.views < minViews || ROUTINE.test(normalizeText(v.title))) continue;
+      const ratio = v.views / Math.max(older[Math.floor(older.length / 2)], 1);
+      if (ratio >= minRatio) boosted.set(v.id, Math.round(ratio * 10) / 10);
+    }
+  }
+  return boosted;
+}
+
 /**
  * Pick the videos worth a curator's time.
  *
@@ -123,13 +151,15 @@ export function sharedKeywords(a, b) {
  *
  * mode "direct" (series, music, sport channels): kept as is, corroboration only raises the rank.
  * mode "corrobore" (general news channels): kept only if a media, Google Trends or another channel
- * carries the same subject. One subject cannot take every slot (maxPerTopic), and `reservedDirect`
+ * carries the same subject, or if the video takes off on its own channel. One subject cannot take every slot (maxPerTopic), and `reservedDirect`
  * slots are kept for series, music or humour that the news never mentions. Everything is sent as a proposal: a human publishes.
  */
-export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect }) {
+export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews }) {
+  const boosted = velocity(videos, { minRatio, minViews });
   const recentVideos = videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours) && !isExcluded(v.title));
   const recentSignals = signals.filter((s) => isRecent(s.publishedAt, now, 48) && !isExcluded(s.title));
 
+  const weight = (v) => v.confirmedBy.length + (v.boost ? 2 : 0);
   const ranked = recentVideos
     .map((video) => {
       const sources = new Map();
@@ -145,11 +175,13 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
         ...video,
         category: words.some((w) => RELIGION.has(w)) ? 'religion' : video.category,
         confirmedBy: [...sources.keys()],
+        boost: boosted.get(video.id) ?? null,
         topic: [...new Set([...sources.values()].flat())].slice(0, 4),
       };
     })
-    .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0)
-    .sort((a, b) => b.confirmedBy.length - a.confirmedBy.length || b.views - a.views);
+    .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0 || v.boost)
+    // Taking off on its channel weighs as much as two confirmations.
+    .sort((a, b) => weight(b) - weight(a) || b.views - a.views);
 
   const perChannel = new Map();
   const kept = [];
@@ -163,8 +195,8 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
       kept.push(v);
     }
   };
-  const unconfirmed = ranked.filter((v) => v.confirmedBy.length === 0);
-  add(ranked.filter((v) => v.confirmedBy.length > 0), maxVideos - Math.min(reservedDirect, unconfirmed.length));
+  const unconfirmed = ranked.filter((v) => weight(v) === 0);
+  add(ranked.filter((v) => weight(v) > 0), maxVideos - Math.min(reservedDirect, unconfirmed.length));
   add(unconfirmed, maxVideos);
   return kept;
 }
@@ -208,9 +240,11 @@ export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 1
  * "pending" and a video a curator already handled keeps its status.
  */
 export function toIngestPayload(candidate) {
-  const reason =
-    candidate.confirmedBy.length > 0
-      ? `Collecte auto (${candidate.channel}) : sujet « ${candidate.topic.join(' ')} » aussi chez ${candidate.confirmedBy.slice(0, 4).join(', ')}`
-      : `Collecte auto (${candidate.channel})`;
+  const parts = [`Collecte auto (${candidate.channel})`];
+  if (candidate.boost) parts.push(`${candidate.boost} fois les vues habituelles de la chaîne`);
+  if (candidate.confirmedBy.length > 0) {
+    parts.push(`sujet « ${candidate.topic.join(' ')} » aussi chez ${candidate.confirmedBy.slice(0, 4).join(', ')}`);
+  }
+  const reason = parts.join(' ; ');
   return { url: candidate.url, category: candidate.category, moderationReason: reason.slice(0, 300) };
 }

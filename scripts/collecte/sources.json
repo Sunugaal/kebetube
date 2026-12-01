@@ -4,6 +4,8 @@
   "maxPerChannel": 3,
   "maxPerTopic": 4,
   "reservedDirect": 4,
+  "minRatio": 3,
+  "minViews": 1000,
   "channels": [
     {
       "name": "Senegal7",
