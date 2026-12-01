@@ -70,7 +70,8 @@ export async function getThumbnail(key: string): Promise<{ body: Uint8Array; con
 }
 
 export async function persistTikTokThumbnail(videoId: string, remoteUrl: string): Promise<string> {
-  if (!isStorageConfigured()) {
+  // Local path (generated preview image): nothing to download.
+  if (remoteUrl.startsWith('/') || !isStorageConfigured()) {
     return remoteUrl;
   }
   const res = await fetch(remoteUrl);

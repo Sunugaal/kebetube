@@ -366,10 +366,10 @@ export async function upsertIngestedVideo(input: {
       `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        ON CONFLICT (id) DO UPDATE SET
-         title = EXCLUDED.title,
-         creator_name = EXCLUDED.creator_name,
+         title = CASE WHEN $14 THEN videos.title ELSE EXCLUDED.title END,
+         creator_name = CASE WHEN $14 THEN videos.creator_name ELSE EXCLUDED.creator_name END,
          creator_url = COALESCE(EXCLUDED.creator_url, videos.creator_url),
-         thumbnail_url = EXCLUDED.thumbnail_url,
+         thumbnail_url = CASE WHEN $14 THEN videos.thumbnail_url ELSE EXCLUDED.thumbnail_url END,
          category = EXCLUDED.category,
          note = COALESCE(EXCLUDED.note, videos.note),
          status = COALESCE($11, videos.status),
@@ -390,6 +390,7 @@ export async function upsertIngestedVideo(input: {
         input.status ?? 'pending',
         input.moderationScore ?? null,
         input.moderationReason ?? null,
+        resolved.incomplete,
       ],
     );
     for (const t of validTrends) {

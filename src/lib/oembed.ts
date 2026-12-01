@@ -1,4 +1,12 @@
-import { oembedUrl, parseVideoUrl, videoIdFor, youtubeThumbnail, type Platform } from './embed';
+import {
+  metaFromOEmbed,
+  oembedUrl,
+  parseVideoUrl,
+  videoIdFor,
+  youtubeThumbnail,
+  type OEmbedResponse,
+  type Platform,
+} from './embed';
 
 export interface ResolvedOEmbedVideo {
   id: string;
@@ -9,13 +17,13 @@ export interface ResolvedOEmbedVideo {
   creatorName: string;
   creatorUrl?: string;
   rawThumbnailUrl: string;
+  /** TikTok answered without its fields: title and thumbnail are placeholders for the curator. */
+  incomplete: boolean;
 }
 
-interface OEmbedResponse {
-  title?: string;
-  author_name?: string;
-  author_url?: string;
-  thumbnail_url?: string;
+/** Preview image drawn by Kebetube itself, used when TikTok gives no thumbnail. */
+function generatedThumbnail(id: string): string {
+  return `/app/video/${id}/opengraph-image`;
 }
 
 export async function resolveVideoFromLink(inputUrl: string): Promise<ResolvedOEmbedVideo> {
@@ -37,25 +45,23 @@ export async function resolveVideoFromLink(inputUrl: string): Promise<ResolvedOE
   if (!res.ok) {
     throw new Error(`oEmbed a répondu ${res.status} : vidéo privée, supprimée ou non intégrable.`);
   }
-  const meta = (await res.json()) as OEmbedResponse;
-  if (!meta.title?.trim() || !meta.author_name?.trim()) {
+  const meta = metaFromOEmbed((await res.json()) as OEmbedResponse, url);
+  const id = videoIdFor(platform, sourceId);
+  const title = meta.title ?? (platform === 'tiktok' && meta.creatorName ? `Vidéo TikTok de ${meta.creatorName}` : null);
+  if (!title || !meta.creatorName) {
     throw new Error('La plateforme n’a pas renvoyé de titre ni d’auteur pour cette vidéo.');
   }
 
-  const rawThumbnailUrl =
-    platform === 'youtube' ? youtubeThumbnail(sourceId) : meta.thumbnail_url?.trim() || '';
-  if (!rawThumbnailUrl) {
-    throw new Error('TikTok n’a pas fourni de miniature pour cette vidéo.');
-  }
-
   return {
-    id: videoIdFor(platform, sourceId),
+    id,
     platform,
     sourceId,
     url,
-    title: meta.title.trim(),
-    creatorName: meta.author_name.trim(),
-    creatorUrl: meta.author_url?.trim() || undefined,
-    rawThumbnailUrl,
+    title,
+    creatorName: meta.creatorName,
+    creatorUrl: meta.creatorUrl ?? undefined,
+    rawThumbnailUrl:
+      platform === 'youtube' ? youtubeThumbnail(sourceId) : (meta.thumbnailUrl ?? generatedThumbnail(id)),
+    incomplete: platform === 'tiktok' && (!meta.title || !meta.thumbnailUrl),
   };
 }
