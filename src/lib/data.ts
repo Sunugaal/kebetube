@@ -7,6 +7,7 @@
  */
 import videosData from '@/data/videos.json';
 import trendsData from '@/data/trends.json';
+import { suggestTrend } from '@/lib/attach';
 import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
 import { resolveVideoFromLink } from '@/lib/oembed';
@@ -374,11 +375,13 @@ export async function upsertIngestedVideo(input: {
       : resolved.rawThumbnailUrl;
 
   const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
+  // Only a suggestion for a collected video (no status, no trend given).
+  const suggested = input.status || input.trendSlugs ? null : suggestTrend(resolved.title, await getTrends());
   const pool = getPool();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows } = await client.query<VideoRow>(
+    const { rows } = await client.query<VideoRow & { created: boolean }>(
       `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, 'pending'), $12, $13)
        ON CONFLICT (id) DO UPDATE SET
@@ -391,7 +394,7 @@ export async function upsertIngestedVideo(input: {
          status = COALESCE($11::text, videos.status),
          moderation_score = COALESCE($12, videos.moderation_score),
          moderation_reason = CASE WHEN $11::text IS NULL THEN COALESCE(videos.moderation_reason, $13) ELSE COALESCE($13, videos.moderation_reason) END
-       RETURNING *, '{}'::text[] AS trend_slugs`,
+       RETURNING *, (xmax = 0) AS created, '{}'::text[] AS trend_slugs`,
       [
         resolved.id,
         resolved.platform,
@@ -409,14 +412,16 @@ export async function upsertIngestedVideo(input: {
         resolved.incomplete,
       ],
     );
-    for (const t of validTrends) {
+    // On creation only: a link a curator removed must not come back with the next collection.
+    const slugs = [...validTrends.map((t) => t.slug), ...(suggested && rows[0].created ? [suggested] : [])];
+    for (const slug of slugs) {
       await client.query('INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
         resolved.id,
-        t.slug,
+        slug,
       ]);
     }
     await client.query('COMMIT');
-    return { ...mapVideo(rows[0]), trendSlugs: validTrends.map((t) => t.slug) };
+    return { ...mapVideo(rows[0]), trendSlugs: slugs };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
