@@ -1,0 +1,184 @@
+{
+  "name": "kebetube-sante",
+  "nodes": [
+    {
+      "id": "sante-0",
+      "name": "Lundi 5 h (Dakar)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 5 * * 1"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sante-1",
+      "name": "Lister",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "https://VOTRE-INSTANCE/api/ingest/videos",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "sante-2",
+      "name": "Vidéos YouTube",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const videos = $input.first().json.videos.filter((v) => v.platform === 'youtube');\nreturn videos.map((v) => ({\n  json: { ...v, oembed: 'https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent(v.url) },\n}));\n"
+      }
+    },
+    {
+      "id": "sante-3",
+      "name": "Vérifier oEmbed",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "url": "={{ $json.oembed }}",
+        "options": {
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1000
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "sante-4",
+      "name": "Vidéos mortes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "/**\n * Weekly health check: pure functions, shared with the n8n Code node like scripts/collecte/core.mjs\n * (no import, plain JavaScript).\n */\n\n/**\n * Only YouTube can be checked: TikTok's oEmbed answers 200 even for videos that do not exist.\n * 404 = deleted, 401/403 = private or not embeddable. Anything else (429, 5xx, network) proves nothing.\n */\nfunction classify(statusCode) {\n  if (statusCode === 200) return 'alive';\n  if (statusCode === 404 || statusCode === 401 || statusCode === 403) return 'dead';\n  return 'unknown';\n}\n\n/**\n * checks: [{ id, title, statusCode }]. Returns the videos to hide.\n * Too many dead links at once means YouTube blocks us, not that the catalogue died: throw instead.\n */\nfunction deadVideos(checks) {\n  const dead = checks.filter((c) => classify(c.statusCode) === 'dead');\n  const alive = checks.filter((c) => classify(c.statusCode) === 'alive');\n  if (checks.length > 0 && alive.length === 0) {\n    throw new Error(`Santé : aucune des ${checks.length} vidéos ne répond, contrôle abandonné.`);\n  }\n  if (dead.length > Math.max(3, checks.length * 0.25)) {\n    throw new Error(`Santé : ${dead.length} vidéos mortes sur ${checks.length}, contrôle abandonné.`);\n  }\n  return dead.map((c) => ({\n    id: c.id,\n    body: { status: 'hidden', moderationReason: `Santé auto : oEmbed YouTube ${c.statusCode} (supprimée, privée ou non intégrable)` },\n  }));\n}\n\nconst videos = $('Vidéos YouTube').all().map((i) => i.json);\nconst checks = $input.all().map((item, index) => {\n  const video = videos[item.pairedItem?.item ?? index];\n  return { id: video.id, title: video.title, statusCode: item.json.statusCode };\n});\nreturn deadVideos(checks).map((json) => ({ json }));\n"
+      }
+    },
+    {
+      "id": "sante-5",
+      "name": "Masquer",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://VOTRE-INSTANCE/api/ingest/video/{{ $json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lundi 5 h (Dakar)": {
+      "main": [
+        [
+          {
+            "node": "Lister",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lister": {
+      "main": [
+        [
+          {
+            "node": "Vidéos YouTube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vidéos YouTube": {
+      "main": [
+        [
+          {
+            "node": "Vérifier oEmbed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vérifier oEmbed": {
+      "main": [
+        [
+          {
+            "node": "Vidéos mortes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vidéos mortes": {
+      "main": [
+        [
+          {
+            "node": "Masquer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Dakar"
+  },
+  "active": false
+}

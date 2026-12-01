@@ -14,6 +14,7 @@
     "collecte": "node scripts/collecte/collect.ts",
     "collecte:chaines": "node scripts/collecte/resolve-channels.ts",
     "collecte:n8n": "node scripts/collecte/build-n8n.mjs",
+    "sante:n8n": "node scripts/sante/build-n8n.mjs",
     "test": "vitest run"
   },
   "dependencies": {
