@@ -1,4 +1,4 @@
-import { Pool } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 import trendsSeed from '@/data/trends.json';
 import videosSeed from '@/data/videos.json';
 
@@ -109,6 +109,101 @@ CREATE INDEX IF NOT EXISTS idx_confirmed_topics_seen ON confirmed_topics (last_s
 CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_type, target_id);
 `;
 
+const SAMPLE_TREND_SLUGS = [
+  'challenge-sabar',
+  'nouveau-son-mbalax',
+  'lions-football',
+  'embouteillages-dakar',
+  'proverbes-wolof',
+];
+
+interface SeedVideoRow {
+  id: string;
+  platform: string;
+  sourceId?: string;
+  url?: string;
+  title: string;
+  creatorName: string;
+  creatorUrl?: string;
+  thumbnailUrl: string;
+  category: string;
+  trendSlugs: string[];
+  addedAt: string;
+  note?: string;
+}
+
+export interface LaunchSyncResult {
+  trendsInserted: number;
+  videosUpserted: number;
+  linksInserted: number;
+  sampleVideosHidden: number;
+  sampleTrendsHidden: number;
+}
+
+async function applySeedCatalog(
+  client: PoolClient,
+  promotePendingVideos: boolean,
+): Promise<{ trendsInserted: number; videosUpserted: number; linksInserted: number }> {
+  let trendsInserted = 0;
+  let videosUpserted = 0;
+  let linksInserted = 0;
+
+  for (const t of trendsSeed) {
+    const res = await client.query(
+      `INSERT INTO trends (slug, title, summary, context, hashtags, status, category, started_at, updated_at, published)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9, TRUE)
+       ON CONFLICT (slug) DO NOTHING`,
+      [
+        t.slug,
+        t.title,
+        t.summary,
+        JSON.stringify(t.context),
+        JSON.stringify(t.hashtags),
+        t.status,
+        t.category,
+        t.startedAt,
+        t.updatedAt,
+      ],
+    );
+    trendsInserted += res.rowCount ?? 0;
+  }
+
+  const videoConflictClause = promotePendingVideos
+    ? `ON CONFLICT (id) DO UPDATE SET status = 'published', category = EXCLUDED.category WHERE videos.status = 'pending'`
+    : 'ON CONFLICT (id) DO NOTHING';
+
+  for (const v of videosSeed as SeedVideoRow[]) {
+    const res = await client.query(
+      `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, added_at, note, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'published')
+       ${videoConflictClause}`,
+      [
+        v.id,
+        v.platform,
+        v.sourceId ?? null,
+        v.url ?? null,
+        v.title,
+        v.creatorName,
+        v.creatorUrl ?? null,
+        v.thumbnailUrl,
+        v.category,
+        v.addedAt,
+        v.note ?? null,
+      ],
+    );
+    videosUpserted += res.rowCount ?? 0;
+    for (const slug of v.trendSlugs ?? []) {
+      const linkRes = await client.query(
+        `INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+        [v.id, slug],
+      );
+      linksInserted += linkRes.rowCount ?? 0;
+    }
+  }
+
+  return { trendsInserted, videosUpserted, linksInserted };
+}
+
 async function seedInitialData(pool: Pool): Promise<void> {
   const { rows } = await pool.query<{ trends_count: string; videos_count: string }>(
     'SELECT (SELECT COUNT(*) FROM trends) AS trends_count, (SELECT COUNT(*) FROM videos) AS videos_count',
@@ -120,65 +215,40 @@ async function seedInitialData(pool: Pool): Promise<void> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    for (const t of trendsSeed) {
-      await client.query(
-        `INSERT INTO trends (slug, title, summary, context, hashtags, status, category, started_at, updated_at, published)
-         VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6, $7, $8, $9, TRUE)
-         ON CONFLICT (slug) DO NOTHING`,
-        [
-          t.slug,
-          t.title,
-          t.summary,
-          JSON.stringify(t.context),
-          JSON.stringify(t.hashtags),
-          t.status,
-          t.category,
-          t.startedAt,
-          t.updatedAt,
-        ],
-      );
-    }
-
-    for (const v of videosSeed as Array<{
-      id: string;
-      platform: string;
-      sourceId?: string;
-      url?: string;
-      title: string;
-      creatorName: string;
-      creatorUrl?: string;
-      thumbnailUrl: string;
-      category: string;
-      trendSlugs: string[];
-      addedAt: string;
-      note?: string;
-    }>) {
-      await client.query(
-        `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, added_at, note, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'published')
-         ON CONFLICT (id) DO NOTHING`,
-        [
-          v.id,
-          v.platform,
-          v.sourceId ?? null,
-          v.url ?? null,
-          v.title,
-          v.creatorName,
-          v.creatorUrl ?? null,
-          v.thumbnailUrl,
-          v.category,
-          v.addedAt,
-          v.note ?? null,
-        ],
-      );
-      for (const slug of v.trendSlugs ?? []) {
-        await client.query(
-          `INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-          [v.id, slug],
-        );
-      }
-    }
+    await applySeedCatalog(client, false);
     await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Synchronize src/data/*.json into an already-seeded database and hide sample items.
+ * Safe to run repeatedly: curated videos that are not pending are left untouched.
+ */
+export async function syncLaunchData(): Promise<LaunchSyncResult> {
+  await ensureSchema();
+  const pool = getPool();
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const catalog = await applySeedCatalog(client, true);
+    const hiddenVideosRes = await client.query(
+      `UPDATE videos SET status = 'hidden' WHERE id LIKE 'ex-%' AND status <> 'hidden'`,
+    );
+    const hiddenTrendsRes = await client.query(
+      `UPDATE trends SET published = FALSE WHERE slug = ANY($1::text[]) AND published`,
+      [SAMPLE_TREND_SLUGS],
+    );
+    await client.query('COMMIT');
+    return {
+      ...catalog,
+      sampleVideosHidden: hiddenVideosRes.rowCount ?? 0,
+      sampleTrendsHidden: hiddenTrendsRes.rowCount ?? 0,
+    };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
