@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getCreators } from '@/lib/data';
 import { PLATFORM_LABELS } from '@/lib/format';
 
+export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Créateurs | Kebetube' };
 
 export default async function CreatorsPage() {
