@@ -1,0 +1,111 @@
+/**
+ * Run the collection once, outside n8n.
+ *
+ *   npm run collecte                 dry run: prints what would be proposed
+ *   npm run collecte -- --push       sends it to POST /api/ingest/video
+ *   npm run collecte -- --proposed   also reads the channels still waiting for approval
+ *
+ * --push needs KEBETUBE_BASE_URL and KEBETUBE_API_KEY in the environment.
+ */
+import { readFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
+import { confirmedTopics, parseRssFeed, parseYouTubeFeed, selectCandidates, toIngestPayload } from './core.mjs';
+
+interface Channel {
+  name: string;
+  channelId: string | null;
+  category: string;
+  mode: string;
+  enabled: boolean;
+  proposed?: boolean;
+}
+
+interface Feed {
+  name: string;
+  url: string;
+}
+
+interface Sources {
+  lookbackHours: number;
+  maxVideos: number;
+  maxPerChannel: number;
+  channels: Channel[];
+  media: Feed[];
+  googleTrends: Feed;
+}
+
+const { values } = parseArgs({
+  options: { push: { type: 'boolean', default: false }, proposed: { type: 'boolean', default: false } },
+});
+
+async function fetchText(name: string, url: string): Promise<string> {
+  try {
+    const res = await fetch(url, {
+      headers: { 'user-agent': 'KebetubeCollecte/1.0' },
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } catch (err) {
+    console.error(`✗ ${name} : ${err instanceof Error ? err.message : String(err)}`);
+    return '';
+  }
+}
+
+const sources: Sources = JSON.parse(await readFile(new URL('./sources.json', import.meta.url), 'utf8'));
+const channels = sources.channels.filter((c) => c.channelId && (c.enabled || (values.proposed && c.proposed)));
+
+const videos = (
+  await Promise.all(
+    channels.map(async (c) => {
+      const xml = await fetchText(c.name, `https://www.youtube.com/feeds/videos.xml?channel_id=${c.channelId}`);
+      return parseYouTubeFeed(xml).map((v) => ({ ...v, channel: c.name, category: c.category, mode: c.mode }));
+    }),
+  )
+).flat();
+
+const signals = (
+  await Promise.all(
+    [...sources.media.map((m) => ({ ...m, kind: 'media' })), { ...sources.googleTrends, kind: 'google-trends' }].map(
+      async (f) => parseRssFeed(await fetchText(f.name, f.url)).map((i) => ({ ...i, source: f.name, kind: f.kind })),
+    ),
+  )
+).flat();
+
+const now = new Date();
+const candidates = selectCandidates({ ...sources, videos, signals, now });
+const topics = confirmedTopics({ videos, signals, now, lookbackHours: sources.lookbackHours });
+
+console.log(`${channels.length} chaînes, ${videos.length} vidéos lues, ${signals.length} signaux`);
+console.log(`\nSujets confirmés par au moins deux sources :`);
+for (const t of topics) console.log(`- ${t.words.join(' ')} (${t.sources.join(', ')}) : ${t.titles[0]}`);
+console.log(`\nVidéos proposées (${candidates.length}) :`);
+for (const c of candidates) console.log(`- [${c.category}] ${c.title} — ${c.url} — ${toIngestPayload(c).moderationReason}`);
+
+if (values.push) {
+  const base = process.env.KEBETUBE_BASE_URL?.replace(/\/$/, '');
+  const key = process.env.KEBETUBE_API_KEY;
+  if (!base || !key) {
+    console.error('✗ --push demande KEBETUBE_BASE_URL et KEBETUBE_API_KEY.');
+    process.exit(1);
+  }
+  let failed = 0;
+  for (const c of candidates) {
+    try {
+      const res = await fetch(`${base}/api/ingest/video`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify(toIngestPayload(c)),
+        signal: AbortSignal.timeout(30_000),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+    } catch (err) {
+      failed += 1;
+      console.error(`✗ ${c.url} : ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  console.log(`\n${candidates.length - failed} envoyées, ${failed} en échec`);
+  if (failed > 0) process.exitCode = 1;
+} else {
+  console.log('\nEssai à blanc : rien n’a été envoyé (ajouter --push).');
+}

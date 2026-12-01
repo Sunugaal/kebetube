@@ -338,6 +338,10 @@ export async function submitVideo(input: {
   }
 }
 
+/**
+ * Without an explicit `status` (automatic collection), a new video is created as pending and a known
+ * one keeps the status and category a curator gave it: collecting it again must never unpublish it.
+ */
 export async function upsertIngestedVideo(input: {
   url: string;
   category: Category;
@@ -364,15 +368,15 @@ export async function upsertIngestedVideo(input: {
     await client.query('BEGIN');
     const { rows } = await client.query<VideoRow>(
       `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, 'pending'), $12, $13)
        ON CONFLICT (id) DO UPDATE SET
          title = EXCLUDED.title,
          creator_name = EXCLUDED.creator_name,
          creator_url = COALESCE(EXCLUDED.creator_url, videos.creator_url),
          thumbnail_url = EXCLUDED.thumbnail_url,
-         category = EXCLUDED.category,
+         category = CASE WHEN $11::text IS NULL THEN videos.category ELSE EXCLUDED.category END,
          note = COALESCE(EXCLUDED.note, videos.note),
-         status = COALESCE($11, videos.status),
+         status = COALESCE($11::text, videos.status),
          moderation_score = COALESCE($12, videos.moderation_score),
          moderation_reason = COALESCE($13, videos.moderation_reason)
        RETURNING *, '{}'::text[] AS trend_slugs`,
@@ -387,7 +391,7 @@ export async function upsertIngestedVideo(input: {
         thumbnailUrl,
         input.category,
         input.note?.trim() || null,
-        input.status ?? 'pending',
+        input.status ?? null,
         input.moderationScore ?? null,
         input.moderationReason ?? null,
       ],
