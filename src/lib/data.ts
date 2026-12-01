@@ -663,9 +663,12 @@ export async function setTopicStatus(id: number, status: TopicStatus): Promise<C
   return rows[0] ? mapTopic(rows[0]) : null;
 }
 
-/** Ids added in the last two weeks whatever their status, and how many videos wait for a curator. */
-export async function getIngestQueue(): Promise<{ known: string[]; pending: number }> {
-  if (!isDatabaseConfigured()) return { known: [], pending: 0 };
+/**
+ * Ids added in the last two weeks whatever their status, and the two backlogs. `pending` counts only
+ * collected videos: public submissions must never be able to stop the collection.
+ */
+export async function getIngestQueue(): Promise<{ known: string[]; pending: number; submitted: number }> {
+  if (!isDatabaseConfigured()) return { known: [], pending: 0, submitted: 0 };
   await ensureSchema();
   const pool = getPool();
   const [known, pending] = await Promise.all([
@@ -673,7 +676,15 @@ export async function getIngestQueue(): Promise<{ known: string[]; pending: numb
       // Pending ones too, however old; the rest is bounded, the collection only looks back 18 hours.
       `SELECT id FROM videos WHERE status = 'pending' OR added_at > NOW() - INTERVAL '14 days'`,
     ),
-    pool.query<{ cnt: string }>(`SELECT COUNT(*) AS cnt FROM videos WHERE status = 'pending'`),
+    pool.query<{ collected: string; submitted: string }>(
+      `SELECT COUNT(*) FILTER (WHERE submitted_by_hash IS NULL) AS collected,
+              COUNT(*) FILTER (WHERE submitted_by_hash IS NOT NULL) AS submitted
+       FROM videos WHERE status = 'pending'`,
+    ),
   ]);
-  return { known: known.rows.map((r) => r.id), pending: Number(pending.rows[0]?.cnt ?? 0) };
+  return {
+    known: known.rows.map((r) => r.id),
+    pending: Number(pending.rows[0]?.collected ?? 0),
+    submitted: Number(pending.rows[0]?.submitted ?? 0),
+  };
 }
