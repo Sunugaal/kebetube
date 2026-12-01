@@ -10,7 +10,9 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 # Public URL of the site, baked into link previews (Open Graph) at build time.
 ARG SITE_URL=http://localhost:3000
-ENV SITE_URL=$SITE_URL NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_UMAMI_URL=
+ARG NEXT_PUBLIC_UMAMI_WEBSITE_ID=
+ENV SITE_URL=$SITE_URL NEXT_PUBLIC_UMAMI_URL=$NEXT_PUBLIC_UMAMI_URL NEXT_PUBLIC_UMAMI_WEBSITE_ID=$NEXT_PUBLIC_UMAMI_WEBSITE_ID NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 FROM node:22-alpine AS run

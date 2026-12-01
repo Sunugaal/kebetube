@@ -20,6 +20,10 @@ export default function PrivacyPage() {
           sujets manquants au catalogue.
         </p>
         <p>
+          La fréquentation du site est mesurée via une instance Umami auto-hébergée, sans cookies publicitaires et sans
+          collecte de données personnelles.
+        </p>
+        <p>
           Les vidéos sont intégrées depuis YouTube et TikTok. Leur lecteur n’est chargé que lorsque vous appuyez sur
           lecture ; à partir de là, ces plateformes peuvent déposer leurs propres cookies.
         </p>
