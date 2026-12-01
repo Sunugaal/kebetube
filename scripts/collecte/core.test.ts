@@ -27,7 +27,7 @@ const video = (over: Record<string, unknown> = {}) => ({
 });
 const signal = (title: string, source = 'Média', hoursAgo = 3) => ({ title, url: '', publishedAt: at(hoursAgo), source, kind: 'media' });
 const select = (videos: ReturnType<typeof video>[], signals: ReturnType<typeof signal>[] = []) =>
-  selectCandidates({ videos, signals, now, lookbackHours: 18, maxVideos: 15, maxPerChannel: 3 });
+  selectCandidates({ videos, signals, now, lookbackHours: 18, maxVideos: 15, maxPerChannel: 3, maxPerTopic: 4, reservedDirect: 4 });
 
 describe('lecture des flux', () => {
   it('lit un flux YouTube et ignore les entrées sans identifiant valide', () => {
@@ -89,6 +89,21 @@ describe('selectCandidates', () => {
     expect(select(many).map((v) => v.views)).toEqual([5, 4, 3]);
     const ranked = select([video({ mode: 'direct', title: 'Clip', views: 999, channel: 'B' }), video()], [signal('Ada Fass bat Balla Gaye')]);
     expect(ranked[0].channel).toBe('Chaîne A');
+  });
+
+  it('plafonne un même sujet', () => {
+    const many = Array.from({ length: 7 }, (_, i) => video({ id: `aaaaaaaaaa${i}`, channel: `C${i}` }));
+    expect(select(many)).toHaveLength(4);
+  });
+
+  it('garde des places aux chaînes directes que personne ne confirme', () => {
+    const news = Array.from({ length: 20 }, (_, i) => video({ id: `n${i}`, channel: `C${i}`, title: `alpha${i} beta${i}` }));
+    const signals = news.map((v) => signal(v.title));
+    const direct = Array.from({ length: 6 }, (_, i) => video({ id: `d${i}`, channel: `D${i}`, mode: 'direct', title: `Clip gamma${i}` }));
+    const kept = select([...news, ...direct], signals);
+    expect(kept).toHaveLength(15);
+    expect(kept.filter((v) => v.mode === 'direct')).toHaveLength(4);
+    expect(select(news, signals)).toHaveLength(15);
   });
 
   it('passe en religion les grands événements religieux', () => {

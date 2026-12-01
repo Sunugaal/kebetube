@@ -123,9 +123,10 @@ export function sharedKeywords(a, b) {
  *
  * mode "direct" (series, music, sport channels): kept as is, corroboration only raises the rank.
  * mode "corrobore" (general news channels): kept only if a media, Google Trends or another channel
- * carries the same subject. Everything is sent as a proposal: a human publishes.
+ * carries the same subject. One subject cannot take every slot (maxPerTopic), and `reservedDirect`
+ * slots are kept for series, music or humour that the news never mentions. Everything is sent as a proposal: a human publishes.
  */
-export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel }) {
+export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect }) {
   const recentVideos = videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours) && !isExcluded(v.title));
   const recentSignals = signals.filter((s) => isRecent(s.publishedAt, now, 48) && !isExcluded(s.title));
 
@@ -152,12 +153,19 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
 
   const perChannel = new Map();
   const kept = [];
-  for (const v of ranked) {
-    const count = perChannel.get(v.channel) ?? 0;
-    if (count >= maxPerChannel || kept.length >= maxVideos) continue;
-    perChannel.set(v.channel, count + 1);
-    kept.push(v);
-  }
+  const add = (list, limit) => {
+    for (const v of list) {
+      if (kept.length >= limit) return;
+      const count = perChannel.get(v.channel) ?? 0;
+      const sameTopic = kept.filter((k) => sharedKeywords(k.title, v.title).length > 0).length;
+      if (count >= maxPerChannel || sameTopic >= maxPerTopic) continue;
+      perChannel.set(v.channel, count + 1);
+      kept.push(v);
+    }
+  };
+  const unconfirmed = ranked.filter((v) => v.confirmedBy.length === 0);
+  add(ranked.filter((v) => v.confirmedBy.length > 0), maxVideos - Math.min(reservedDirect, unconfirmed.length));
+  add(unconfirmed, maxVideos);
   return kept;
 }
 
