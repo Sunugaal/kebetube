@@ -4,11 +4,11 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 
 ## Fonctionnement
 
-1. **Lire** : RSS des chaînes YouTube, RSS de médias sénégalais, Google Trends SN. Aucune clé, aucun scraping. Un flux en panne est ignoré ; si aucune vidéo n'est lue, le workflow échoue pour être vu.
+1. **Lire** : RSS des chaînes YouTube, RSS de médias sénégalais, Google Trends SN, et le palmarès « Tendances » de YouTube Sénégal (API officielle, voir plus bas). Aucun scraping. Un flux en panne est ignoré ; si aucune vidéo n'est lue, le workflow échoue pour être vu.
 2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle, faits divers, drames et migration (liste de mots, donc imparfaite) ; les émissions entières (matinales, JT, Midi Show) ne sont pas proposées.
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
 4. **Mesurer (Top YouTube)** : une vidéo qui atteint 3 fois la médiane des vues des vidéos plus anciennes de sa chaîne (au moins 1 000 vues, 5 vidéos de recul) décolle : elle entre sans confirmation et pèse comme deux sources. Les vues viennent du flux RSS, donc sans clé ; le PRD prévoyait l'API. Les émissions quotidiennes sont ignorées.
-5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme. Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.
+5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme, 1 aux tendances YouTube SN (2 au plus par passage). Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.
 
 ## Fichiers
 
@@ -46,11 +46,22 @@ La collecte enregistre aussi les sujets portés par au moins deux sources dans l
 
 ## Sources
 
-- Les 25 chaînes retenues ont leur identifiant `UC…` (API YouTube, `channels.list`, 1 unité chacune). `npm run collecte:chaines` complète les suivantes ; la clé `YOUTUBE_API_KEY` ne sert qu'à ce script, ni l'app ni le workflow n8n ne la lisent.
+- Les 25 chaînes retenues ont leur identifiant `UC…` (API YouTube, `channels.list`, 1 unité chacune). `npm run collecte:chaines` complète les suivantes ; la clé `YOUTUBE_API_KEY` sert à ce script et aux tendances YouTube SN ; l'app ne la lit jamais.
 - 20 sont actives. 5 sont désactivées, sans vidéo depuis plus de 30 jours au 1er décembre 2026 : The Vibe Sénégal, DD Records Sénégal, Sweet Senegal, Teranga Senegal TS TV, ML Senegal.
 - 7 chaînes ajoutées le 1er décembre 2026 : Marodi TV, wiwsport, Lutte TV, FSF TV, puis Pape Sidy Fall (à confirmer par une autre source), Lagocomedy Sénégal (humour) et RAP221 (musique). Soit 27 chaînes actives.
 - Médias testés le 1er décembre 2026 : Seneweb, Senego, Dakaractu, SeneNews, wiwsport, Leral, Le Quotidien (403 par moments). En échec : APS (403), Emedia (certificat), Dakarbuzz (522).
 - Google Trends couvre le Sénégal, mais surtout par des matchs européens : signal faible.
+
+## Tendances YouTube Sénégal
+
+TikTok n'offre aucune voie automatique utilisable (Research API réservée aux universités américaines et européennes, oEmbed muet, voir le PRD). Le palmarès « Tendances » de YouTube pour le Sénégal la remplace en partie : beaucoup de clips viraux sur TikTok y sont aussi.
+
+- Appel : `videos.list` avec `chart=mostPopular&regionCode=SN&maxResults=50`, **1 unité de quota** par passage (2 par jour sur 10 000).
+- Le palmarès mêle clips et séries sénégalais, jeux vidéo français et dessins animés étrangers. `parseYouTubeTrending` écarte les jeux (catégorie 20 ou mots comme GTA, eFootball, Roblox, « gaming » dans le nom de la chaîne), les vidéos dont l'audio **et** les métadonnées sont dans une langue étrangère, et celles de plus de 14 jours. Au 2 décembre 2026 : 24 vidéos gardées sur 50, surtout de la musique (Jeeba et Wally Seck, Pape Diouf, Ndongo Dara J) et des bandes-annonces de séries (Marodi, Sango Gouma).
+- Une vidéo en tendance pèse comme deux confirmations, passe même venant d'une chaîne `corrobore`, garde la charte, n'est pas reproposée. Catégorie : musique (10), sport (17), humour (23), sinon culture ; la curation corrige.
+- Réglages dans `sources.json` (`youtubeTrending`) : `maxPerRun` 2, `reservedPerRun` 1, `maxAgeDays` 14.
+- n8n : nœud « Tendances YouTube SN ». Remplacer `VOTRE-CLE-YOUTUBE` à l'import (jamais dans ce dépôt). En panne (clé absente, quota), la collecte continue sans lui.
+- La clé est refusée en IPv6 sur le VPS (403) : le CLI force IPv4, le conteneur n8n n'a pas d'IPv6.
 
 ## Pas encore fait
 

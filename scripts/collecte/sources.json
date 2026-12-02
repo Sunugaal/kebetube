@@ -330,5 +330,13 @@
   "googleTrends": {
     "name": "Google Trends SN",
     "url": "https://trends.google.com/trending/rss?geo=SN"
+  },
+  "youtubeTrending": {
+    "name": "Tendances YouTube SN",
+    "regionCode": "SN",
+    "maxResults": 50,
+    "maxAgeDays": 14,
+    "maxPerRun": 2,
+    "reservedPerRun": 1
   }
 }
