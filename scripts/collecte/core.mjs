@@ -24,7 +24,7 @@ const EXCLUDED = new Set(
     'elections electoral dissolution decret lfr fmi budget politique politiques parquet tribunal procureur justice ' +
     'meurtre meurtrier assassinat assassine viol violee poignarde tue tuee cadavre meurt deces drogue cocaine crack arrete arrestation ' +
     'interpelle interpellations naufrage migrants pirogue barca barsakh mort morte suicide scandale homosexuel ' +
-    'homosexuels sextape revue').split(' '),
+    'homosexuels sextape revue drame drames immigration emigration clandestin clandestins clandestine clandestines').split(' '),
 );
 
 const RELIGION = new Set('gamou magal ziarra tabaski korite tamkharit ramadan serigne khalif mosquee touba tivaouane'.split(' '));
@@ -117,6 +117,8 @@ export function sharedKeywords(a, b) {
 
 /** Daily shows beat the channel's usual views every day: that is a habit, not a trend. */
 const ROUTINE = /\b(journal televise|jt|xibaar|matinale|kenkelibaa|edition)\b/;
+/** Whole programmes: the title says the show, not the subject. */
+const GENERIC_SHOW = /\b(matinale|midi show|journal televise|jt|xibaar|kenkelibaa)\b/;
 const MIN_BASELINE = 5;
 
 /**
@@ -188,7 +190,7 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
         topic: [...new Set([...sources.values()].flat())].slice(0, 4),
       };
     })
-    .filter((v) => !alreadyKnown.has(`yt-${v.id}`))
+    .filter((v) => !alreadyKnown.has(`yt-${v.id}`) && !GENERIC_SHOW.test(normalizeText(v.title)))
     .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0 || v.boost)
     // Taking off on its channel weighs as much as two confirmations.
     .sort((a, b) => weight(b) - weight(a) || b.views - a.views);
