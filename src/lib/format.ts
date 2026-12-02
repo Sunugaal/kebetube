@@ -50,6 +50,29 @@ export function cleanTitle(value: unknown): string | undefined {
   return title.length >= 3 && title.length <= 140 && !/https?:|www\./i.test(title) ? title : undefined;
 }
 
+/** Creator display name sent by a collector (Apify): 1 to 80 characters, no link. */
+export function cleanCreatorName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const name = value
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return name.length >= 1 && name.length <= 80 && !/https?:|www\./i.test(name) ? name : undefined;
+}
+
+/** TikTok image CDNs only: the server downloads this URL, so any other host is refused (SSRF). */
+const TIKTOK_IMAGE_HOST = /(^|\.)(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg|byteimg)\.com$/;
+
+export function tiktokImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined;
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === 'https:' && !u.username && !u.password && !u.port && TIKTOK_IMAGE_HOST.test(u.hostname) ? u.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function normalize(text: string): string {
   return text
     .toLowerCase()

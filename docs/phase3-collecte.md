@@ -28,6 +28,11 @@ Importer `n8n/kebetube-collecte.json` (inactif), remplacer `VOTRE-INSTANCE` dans
 
 `POST /api/ingest/video` sans `status` : une vidéo nouvelle est créée en `pending`, une vidéo connue **garde son statut et sa catégorie**. Avant, la renvoyer sans statut la repassait en `pending`, donc la dépubliait. Avec un `status` explicite, rien ne change.
 
+Champs facultatifs pour TikTok, envoyés par la collecte Apify (`kebetube-collecte-tiktok`) :
+- `thumbnailUrl` : la couverture de la vidéo (`videoMeta.coverUrl` chez Apify). Seules les URL https des CDN d'images TikTok sont acceptées (`tiktokcdn.com`, `tiktokcdn-us.com`, `tiktokcdn-eu.com`, `ibyteimg.com`, `byteimg.com`) ; toute autre adresse reçoit une 400 et n'est jamais téléchargée. Le serveur télécharge l'image (5 Mo au plus, pas de redirection) et la range dans Garage, car les URL TikTok signées expirent. Si le téléchargement échoue (URL expirée) ou si Garage n'est pas configuré, la vidéo entre quand même, avec l'image générée.
+- `creatorName` : le nom affiché du créateur (`authorMeta.nickName`), de 1 à 80 caractères, sans lien. Il ne sert que si l'oEmbed n'a donné que le « @compte » lu dans l'URL.
+- Une nouvelle collecte ne remplace que ces valeurs provisoires (« @compte », image générée) : le nom ou la miniature choisis par un curateur restent.
+
 ## Rattachement aux tendances
 
 Quand une vidéo collectée est **créée**, l'app lui suggère une tendance active si son titre en partage deux mots significatifs (titre, accroche, hashtags) ou tous les mots du slug. En cas d'égalité, rien. Un lien retiré par un curateur ne revient pas. La vidéo reste `pending`.

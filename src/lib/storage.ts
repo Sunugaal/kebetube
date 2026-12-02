@@ -69,19 +69,31 @@ export async function getThumbnail(key: string): Promise<{ body: Uint8Array; con
   }
 }
 
+const MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024;
+
 export async function persistTikTokThumbnail(videoId: string, remoteUrl: string): Promise<string> {
   // Local path (generated preview image): nothing to download.
   if (remoteUrl.startsWith('/') || !isStorageConfigured()) {
     return remoteUrl;
   }
-  const res = await fetch(remoteUrl);
+  // No redirect: a redirect could leave the TikTok CDN that the caller checked.
+  const res = await fetch(remoteUrl, { redirect: 'error', signal: AbortSignal.timeout(15_000) });
   if (!res.ok) {
     throw new Error(`Impossible de télécharger la miniature TikTok (${res.status})`);
   }
   const contentType = res.headers.get('content-type') || 'image/jpeg';
+  if (!contentType.startsWith('image/')) {
+    throw new Error(`La miniature TikTok n’est pas une image (${contentType}).`);
+  }
+  if (Number(res.headers.get('content-length') ?? 0) > MAX_THUMBNAIL_BYTES) {
+    throw new Error('Miniature TikTok trop lourde.');
+  }
   const ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
   const filename = `${videoId}.${ext}`;
   const buffer = Buffer.from(await res.arrayBuffer());
+  if (buffer.length > MAX_THUMBNAIL_BYTES) {
+    throw new Error('Miniature TikTok trop lourde.');
+  }
   await uploadThumbnail(`thumbnails/${filename}`, buffer, contentType);
   return `/api/thumbnails/${filename}`;
 }
