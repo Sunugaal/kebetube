@@ -4,7 +4,7 @@ Guide de référence pour les agents IA travaillant sur ce dépôt **public** (`
 
 ## Règles non négociables
 - **Dépôt public (open-source)** : ne jamais committer ni mentionner dans le code, les commentaires ou la doc des secrets, tokens, mots de passe, IPs de serveurs privés, identifiants internes ou URLs d'administration privées.
-- **Conformité CGU plateformes** : intégrer les vidéos via les lecteurs officiels (`youtube-nocookie`, lecteur TikTok) et oEmbed uniquement. Ne jamais réhéberger ni télécharger les flux vidéo (`yt-dlp` ou scraping interdits). Seules les miniatures TikTok (URLs signées éphémères) sont mises en cache (stockage S3/Garage ou `public/thumbnails/`).
+- **Conformité CGU plateformes** : intégrer les vidéos via les lecteurs officiels (`youtube-nocookie`, lecteur TikTok) et oEmbed uniquement. Ne jamais réhéberger ni télécharger les flux vidéo (`yt-dlp` ou scraping interdits). **Seule exception, décidée le 2 décembre 2026 :** le workflow n8n `kebetube-collecte-tiktok` lit des métadonnées TikTok (lien, légende, compteurs) via Apify, sur le plan gratuit et avec un plafond de 0,50 $ par passage. Aucune vidéo n'est téléchargée, tout arrive en `pending` et un curateur publie. Toute autre extension du scraping demande l'accord du propriétaire. Seules les miniatures TikTok (URLs signées éphémères) sont mises en cache (stockage S3/Garage ou `public/thumbnails/`).
 - **Curation humaine d'abord** : « Tout le monde propose, personne ne publie directement ». Les envois publics (`/app/proposer`, `/api/submissions`) créent des vidéos en statut `pending`.
 - **Vie privée** : aucun compte utilisateur requis, aucune IP stockée en clair (identifiant technique anonyme haché `kt_did` via HMAC uniquement).
 - **Travail multi-agents** :
