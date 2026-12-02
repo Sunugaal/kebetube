@@ -15,7 +15,8 @@ const STOPWORDS = new Set(
     'octobre novembre decembre nous nouveau nouvelle officiel officielle ont par pas plus pour pourquoi quand que quel ' +
     'quelle qui quoi revue saison sans selon senegal senegalais senegalaise senegalaises serie ses sont sous suivez sur ' +
     'the titres tous tout toute tres trois une video vient voici vostfr vous votre vs xibaar ' +
-    'afrique dakar equipe match nationale national president presse').split(' '),
+    'afrique dakar equipe match nationale national president presse ' +
+    'bande annonce clip audio official video lyrics feat prod').split(' '),
 );
 
 /** V1 editorial charter: political conflict, crime news and private scandals stay out. */
@@ -103,6 +104,46 @@ export function parseRssFeed(xml) {
     .filter((i) => i.title && i.publishedAt);
 }
 
+/** YouTube categories (videoCategories, region SN) mapped to Kebetube categories. Anything else: culture. */
+const TRENDING_CATEGORY = { 10: 'musique', 17: 'sport', 23: 'humour' };
+/** Games streamed from France or abroad fill the SN chart without being Senegalese culture. */
+const GAMING = /gaming|gamer|efoot|\b(gta|minecraft|roblox|fortnite|free fire|pubg|fc 2\d|fifa 2\d|simulation)\b/;
+const FOREIGN_AUDIO = /^(en|es|pt|hi|ar|de|it|ja|ko|zh|ru|tr|id)\b/;
+
+/**
+ * "Tendances" chart of YouTube Senegal (videos.list, chart=mostPopular, regionCode=SN): 1 quota
+ * unit per call. The chart mixes Senegalese clips and series with foreign games and cartoons, so:
+ * no gaming (category 20 or words), no clip whose audio and metadata are both in a foreign
+ * language, nothing older than `maxAgeDays`. Returns videos ranked like the chart (trending: 1 = top).
+ */
+export function parseYouTubeTrending(data, { now, maxAgeDays }) {
+  const items = data && Array.isArray(data.items) ? data.items : [];
+  const videos = [];
+  items.forEach((item, index) => {
+    const s = item.snippet ?? {};
+    const id = String(item.id ?? '');
+    const title = String(s.title ?? '').trim();
+    const channel = String(s.channelTitle ?? '').trim();
+    const publishedAt = isoDate(s.publishedAt);
+    const foreign = FOREIGN_AUDIO.test(String(s.defaultAudioLanguage ?? '')) && !/^fr/.test(String(s.defaultLanguage ?? ''));
+    if (!/^[\w-]{11}$/.test(id) || !title || !publishedAt || foreign) return;
+    if (Number(s.categoryId) === 20 || GAMING.test(normalizeText(`${title} ${channel}`))) return;
+    if (!isRecent(publishedAt, now, maxAgeDays * 24)) return;
+    videos.push({
+      id,
+      title,
+      url: `https://www.youtube.com/watch?v=${id}`,
+      publishedAt,
+      views: Number(item.statistics?.viewCount ?? 0),
+      channel,
+      category: TRENDING_CATEGORY[Number(s.categoryId)] ?? 'culture',
+      mode: 'direct',
+      trending: index + 1,
+    });
+  });
+  return videos;
+}
+
 export function isRecent(publishedAt, now, hours) {
   const age = now.getTime() - new Date(publishedAt).getTime();
   return age >= -3_600_000 && age <= hours * 3_600_000;
@@ -161,16 +202,25 @@ export function freeSlots({ maxVideos, maxPending, pending }) {
  *
  * mode "direct" (series, music, sport channels): kept as is, corroboration only raises the rank.
  * mode "corrobore" (general news channels): kept only if a media, Google Trends or another channel
- * carries the same subject, or if the video takes off on its own channel. One subject cannot take every slot (maxPerTopic), and `reservedDirect`
- * slots are kept for series, music or humour that the news never mentions. Everything is sent as a proposal: a human publishes.
+ * carries the same subject, if the video takes off on its own channel, or if it is in the YouTube SN chart. One subject cannot take every slot (maxPerTopic), `reservedDirect`
+ * slots are kept for series, music or humour that the news never mentions, and `reservedTrending` for the YouTube SN chart. Everything is sent as a proposal: a human publishes.
  */
-export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews, known = /** @type {string[]} */ ([]) }) {
+export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews, known = /** @type {string[]} */ ([]), trending = /** @type {any[]} */ ([]), maxTrending = 2, reservedTrending = 0 }) {
   const boosted = velocity(videos, { minRatio, minViews });
-  const recentVideos = videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours) && !isExcluded(v.title));
+  // A chart video already read in a channel feed keeps its channel and gets its rank.
+  const rank = new Map(trending.map((t) => [t.id, t.trending]));
+  const fromFeeds = new Set(videos.map((v) => v.id));
+  const pool = [
+    ...videos.map((v) => (rank.has(v.id) ? { ...v, trending: rank.get(v.id) } : v)),
+    ...trending.filter((t) => !fromFeeds.has(t.id)),
+  ];
+  // Chart videos may be a few days old (parseYouTubeTrending already caps their age).
+  const recentVideos = pool.filter((v) => (v.trending || isRecent(v.publishedAt, now, lookbackHours)) && !isExcluded(v.title));
   const recentSignals = signals.filter((s) => isRecent(s.publishedAt, now, 48) && !isExcluded(s.title));
 
   const alreadyKnown = new Set(known);
-  const weight = (v) => v.confirmedBy.length + (v.boost ? 2 : 0);
+  // Taking off on its channel or in the SN chart weighs as much as two confirmations.
+  const weight = (v) => v.confirmedBy.length + (v.boost ? 2 : 0) + (v.trending ? 2 : 0);
   const ranked = recentVideos
     .map((video) => {
       const sources = new Map();
@@ -191,8 +241,7 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
       };
     })
     .filter((v) => !alreadyKnown.has(`yt-${v.id}`) && !GENERIC_SHOW.test(normalizeText(v.title)))
-    .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0 || v.boost)
-    // Taking off on its channel weighs as much as two confirmations.
+    .filter((v) => v.mode === 'direct' || v.confirmedBy.length > 0 || v.boost || v.trending)
     .sort((a, b) => weight(b) - weight(a) || b.views - a.views);
 
   const perChannel = new Map();
@@ -200,15 +249,24 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
   const add = (list, limit) => {
     for (const v of list) {
       if (kept.length >= limit) return;
+      if (kept.includes(v)) continue;
       const count = perChannel.get(v.channel) ?? 0;
       const sameTopic = kept.filter((k) => sharedKeywords(k.title, v.title).length > 0).length;
-      if (count >= maxPerChannel || sameTopic >= maxPerTopic) continue;
+      // The chart is full of clips: it must not take every slot of a run.
+      const charted = v.trending && kept.filter((k) => k.trending).length >= maxTrending;
+      if (count >= maxPerChannel || sameTopic >= maxPerTopic || charted) continue;
       perChannel.set(v.channel, count + 1);
       kept.push(v);
     }
   };
   const unconfirmed = ranked.filter((v) => weight(v) === 0);
-  add(ranked.filter((v) => weight(v) > 0), maxVideos - Math.min(reservedDirect, unconfirmed.length));
+  const charted = ranked.filter((v) => v.trending);
+  const confirmed = ranked.filter((v) => weight(v) > 0);
+  const directSlots = Math.min(reservedDirect, unconfirmed.length);
+  const chartSlots = Math.min(reservedTrending, charted.length);
+  add(confirmed, maxVideos - directSlots - chartSlots);
+  add(charted, Math.min(kept.length + chartSlots, maxVideos));
+  add(confirmed, maxVideos - directSlots);
   add(unconfirmed, maxVideos);
   return kept;
 }
@@ -254,6 +312,7 @@ export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 1
 export function toIngestPayload(candidate) {
   const parts = [`Collecte auto (${candidate.channel})`];
   if (candidate.boost) parts.push(`${candidate.boost} fois les vues habituelles de la chaîne`);
+  if (candidate.trending) parts.push(`n° ${candidate.trending} des tendances YouTube Sénégal`);
   if (candidate.confirmedBy.length > 0) {
     parts.push(`sujet « ${candidate.topic.join(' ')} » aussi chez ${candidate.confirmedBy.slice(0, 4).join(', ')}`);
   }

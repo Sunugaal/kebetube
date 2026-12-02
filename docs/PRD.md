@@ -57,6 +57,8 @@ Un sujet confirmé par au moins deux sources différentes (ex. Google Trends + u
 
 **TikTok sans scraping (décision du 1er décembre 2026).** L'oEmbed TikTok ne donne plus titre, auteur ni miniature. Trois briques officielles le remplacent : (1) une page de veille privée, protégée par un mot de passe commun aux curateurs, avec les profils suivis intégrés (jusqu'à 10 vidéos récentes chacun) ; (2) le partage direct depuis l'application TikTok vers le formulaire (Android, Kebetube installé) ; (3) un contrôle d'existence par le lecteur officiel (erreur 1001). Rien n'est extrait de ces intégrations ni publié sans curateur. Les profils et hashtags ne sont pas montrés au public : leur contenu change sans contrôle.
 
+**Collecte automatique TikTok : non (2 décembre 2026).** Aucune API TikTok ne le permet : la Research API est réservée aux universités américaines et européennes, la Commercial Content API aux publicités de l'UE, et la Display API ne lit que les comptes des créateurs qui la connectent (piste écartée pour l'instant). Le palmarès « Tendances » de YouTube Sénégal (API officielle, 1 unité par passage) entre dans la collecte à la place : beaucoup de clips viraux sur TikTok y sont aussi. Détails dans `docs/phase3-collecte.md`.
+
 **Modèle.** Une *Tendance* = un titre, ses hashtags (#…), un court contexte, un statut (montante, au pic, retombée) et ses vidéos liées, YouTube et TikTok mélangées. Une vidéo peut appartenir à plusieurs tendances. Chaque tendance a sa page `/tendances/<slug>`, partageable.
 
 **Classement (hypothèse à régler).** Score = (envois × 3 + partages × 2 + recherches + vues / 100), divisé par deux toutes les 48 h. Simple, explicable, ajustable quand on aura de vraies données.

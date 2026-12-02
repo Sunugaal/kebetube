@@ -23,6 +23,7 @@ export function buildWorkflow() {
     { kind: 'google-trends', ...sources.googleTrends },
   ];
   const { lookbackHours, maxVideos, maxPending, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews } = sources;
+  const chart = sources.youtubeTrending;
 
   const sourcesCode = `const feeds = ${JSON.stringify(feeds, null, 2)};\nreturn feeds.map((json) => ({ json }));\n`;
   // Shared by both Code nodes: turn the raw responses into videos and signals.
@@ -47,7 +48,9 @@ $input.all().forEach((item, index) => {
 if (videos.length === 0) throw new Error('Aucune vidéo lue : flux RSS YouTube en panne ?');
 const { known, pending } = $('File d’attente').first().json;
 const slots = freeSlots({ maxVideos: ${maxVideos}, maxPending: ${maxPending}, pending });
-const candidates = selectCandidates({ videos, signals, now: new Date(), known, maxVideos: slots, ...${JSON.stringify({ lookbackHours, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews })} });
+// Tendances en panne (clé absente, quota) : l'élément porte une erreur, la liste reste vide.
+const trending = parseYouTubeTrending($('${chart.name}').first().json, { now: new Date(), maxAgeDays: ${chart.maxAgeDays} });
+const candidates = selectCandidates({ videos, signals, trending, now: new Date(), known, maxVideos: slots, ...${JSON.stringify({ lookbackHours, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews, maxTrending: chart.maxPerRun, reservedTrending: chart.reservedPerRun })} });
 return candidates.map((c) => ({ json: toIngestPayload(c) }));
 `;
   const topicsCode =
@@ -80,6 +83,29 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
         genericAuthType: 'httpHeaderAuth',
         options: { timeout: 30000 },
       }),
+      // 1 quota unit. The key is set at import time, never in this public repository.
+      node(
+        'tendances',
+        chart.name,
+        'httpRequest',
+        4.2,
+        165,
+        {
+          url: 'https://www.googleapis.com/youtube/v3/videos',
+          sendQuery: true,
+          queryParameters: {
+            parameters: [
+              { name: 'part', value: 'snippet,statistics' },
+              { name: 'chart', value: 'mostPopular' },
+              { name: 'regionCode', value: chart.regionCode },
+              { name: 'maxResults', value: String(chart.maxResults) },
+              { name: 'key', value: 'VOTRE-CLE-YOUTUBE' },
+            ],
+          },
+          options: { timeout: 20000 },
+        },
+        { onError: 'continueRegularOutput', position: [165, 200] },
+      ),
       node('sources', 'Sources', 'code', 2, 220, { jsCode: sourcesCode }),
       node(
         'flux',
@@ -140,7 +166,8 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
     ],
     connections: {
       '11 h et 18 h (Dakar)': { main: [[{ node: 'File d’attente', type: 'main', index: 0 }]] },
-      'File d’attente': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
+      'File d’attente': { main: [[{ node: chart.name, type: 'main', index: 0 }]] },
+      [chart.name]: { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
       Sources: { main: [[{ node: 'Lire les flux', type: 'main', index: 0 }]] },
       'Lire les flux': {
         main: [
