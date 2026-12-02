@@ -4,11 +4,21 @@
  *   npm run collecte                 dry run: prints what would be proposed
  *   npm run collecte -- --push       sends it to POST /api/ingest/video and /api/ingest/topics
  *
- * --push needs KEBETUBE_BASE_URL and KEBETUBE_API_KEY in the environment.
+ * --push needs KEBETUBE_BASE_URL and KEBETUBE_API_KEY in the environment. YOUTUBE_API_KEY adds the
+ * YouTube Senegal chart (1 quota unit); without it the chart is skipped.
  */
+import { setDefaultResultOrder } from 'node:dns';
 import { readFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import { confirmedTopics, freeSlots, parseRssFeed, parseYouTubeFeed, selectCandidates, toIngestPayload } from './core.mjs';
+import {
+  confirmedTopics,
+  freeSlots,
+  parseRssFeed,
+  parseYouTubeFeed,
+  parseYouTubeTrending,
+  selectCandidates,
+  toIngestPayload,
+} from './core.mjs';
 
 interface Channel {
   name: string;
@@ -35,7 +45,11 @@ interface Sources {
   channels: Channel[];
   media: Feed[];
   googleTrends: Feed;
+  youtubeTrending: { name: string; regionCode: string; maxResults: number; maxAgeDays: number; maxPerRun: number; reservedPerRun: number };
 }
+
+// The YouTube key is refused over IPv6 on this host (403): try IPv4 first.
+setDefaultResultOrder('ipv4first');
 
 const { values } = parseArgs({
   options: { push: { type: 'boolean', default: false } },
@@ -75,6 +89,17 @@ const signals = (
   )
 ).flat();
 
+const chart = sources.youtubeTrending;
+const youtubeKey = process.env.YOUTUBE_API_KEY ?? '';
+let trending: ReturnType<typeof parseYouTubeTrending> = [];
+if (youtubeKey) {
+  const url = `https://www.googleapis.com/youtube/v3/videos?part=snippet,statistics&chart=mostPopular&regionCode=${chart.regionCode}&maxResults=${chart.maxResults}&key=${encodeURIComponent(youtubeKey)}`;
+  const text = await fetchText(chart.name, url);
+  trending = text ? parseYouTubeTrending(JSON.parse(text), { now: new Date(), maxAgeDays: chart.maxAgeDays }) : [];
+} else {
+  console.error(`✗ ${chart.name} : YOUTUBE_API_KEY absente, tendances ignorées`);
+}
+
 const base = process.env.KEBETUBE_BASE_URL?.replace(/\/$/, '') ?? '';
 const key = process.env.KEBETUBE_API_KEY ?? '';
 let queue: { known: string[]; pending: number } = { known: [], pending: 0 };
@@ -101,11 +126,14 @@ const candidates = selectCandidates({
   known: queue.known,
   videos,
   signals,
+  trending,
+  maxTrending: chart.maxPerRun,
+  reservedTrending: chart.reservedPerRun,
   now,
 });
 const topics = confirmedTopics({ videos, signals, now, lookbackHours: sources.lookbackHours });
 
-console.log(`${channels.length} chaînes, ${videos.length} vidéos lues, ${signals.length} signaux`);
+console.log(`${channels.length} chaînes, ${videos.length} vidéos lues, ${signals.length} signaux, ${trending.length} vidéos en tendance retenues`);
 if (values.push) console.log(`${queue.pending} en attente de curation (arrêt à ${sources.maxPending})`);
 console.log(`\nSujets confirmés par au moins deux sources :`);
 for (const t of topics) console.log(`- ${t.words.join(' ')} (${t.sources.join(', ')}) : ${t.titles[0]}`);

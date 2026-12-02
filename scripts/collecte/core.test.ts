@@ -9,6 +9,7 @@ import {
   keywords,
   parseRssFeed,
   parseYouTubeFeed,
+  parseYouTubeTrending,
   selectCandidates,
   sharedKeywords,
   toIngestPayload,
@@ -168,6 +169,101 @@ describe('workflow n8n', () => {
     const [sent] = topicsRun(() => ({ all: () => feeds }), { all: () => responses }) as { json: unknown }[];
     expect(parseTopics(sent.json)?.length).toBeGreaterThan(0);
   });
+});
+
+const chartItem = (id: string, over: Record<string, unknown> = {}, views = 1000) => ({
+  id,
+  snippet: { title: 'Wally B. Seck - Clip officiel', channelTitle: 'Wally B. Seck', categoryId: '10', publishedAt: at(48), defaultAudioLanguage: 'wo', defaultLanguage: 'fr', ...over },
+  statistics: { viewCount: String(views) },
+});
+
+describe('tendances YouTube Sénégal', () => {
+  it('garde le rang, la catégorie et écarte jeux, langue étrangère et vieilles vidéos', () => {
+    const data = {
+      items: [
+        chartItem('aaaaaaaaaaa'),
+        chartItem('bbbbbbbbbbb', { title: 'GTA 6 FR #2', categoryId: '24' }),
+        chartItem('ccccccccccc', { categoryId: '20', title: 'Ma partie' }),
+        chartItem('ddddddddddd', { channelTitle: 'ALTOGAMING', categoryId: '22', title: 'Nouveautés' }),
+        chartItem('eeeeeeeeeee', { defaultAudioLanguage: 'hi', defaultLanguage: 'en', title: 'Cartoon' }),
+        chartItem('fffffffffff', { defaultAudioLanguage: 'ja', defaultLanguage: 'fr', categoryId: '1', title: 'Série - bande annonce' }),
+        chartItem('ggggggggggg', { publishedAt: at(24 * 20) }),
+        chartItem('trop-court'),
+      ],
+    };
+    const out = parseYouTubeTrending(data, { now, maxAgeDays: 14 });
+    expect(out.map((v) => [v.id, v.trending, v.category])).toEqual([
+      ['aaaaaaaaaaa', 1, 'musique'],
+      ['fffffffffff', 6, 'culture'],
+    ]);
+    expect(out[0]).toMatchObject({ mode: 'direct', channel: 'Wally B. Seck', views: 1000, url: 'https://www.youtube.com/watch?v=aaaaaaaaaaa' });
+  });
+
+  it('renvoie une liste vide pour une erreur de l’API', () => {
+    expect(parseYouTubeTrending({ error: { code: 403 } }, { now, maxAgeDays: 14 })).toEqual([]);
+    expect(parseYouTubeTrending(undefined, { now, maxAgeDays: 14 })).toEqual([]);
+  });
+
+  const base = { signals: [], now, lookbackHours: 18, maxVideos: 5, maxPerChannel: 2, maxPerTopic: 2, reservedDirect: 1, minRatio: 3, minViews: 1000 };
+  const chart = (n: number) =>
+    parseYouTubeTrending(
+      { items: Array.from({ length: n }, (_, i) => chartItem(`trend${String(i).padStart(6, '0')}`, { title: `Artiste${i} - Morceau${i}`, channelTitle: `Artiste ${i}` })) },
+      { now, maxAgeDays: 14 },
+    );
+
+  it('propose des vidéos de la tendance même vieilles de deux jours, plafonnées par passage', () => {
+    const out = selectCandidates({ ...base, videos: [video({ mode: 'direct', title: 'Lutte Modou Lo' })], trending: chart(6), maxTrending: 2 });
+    expect(out.filter((v) => v.trending).map((v) => v.trending)).toEqual([1, 2]);
+    expect(out).toHaveLength(3);
+    expect(toIngestPayload(out[0]).moderationReason).toContain('n° 1 des tendances YouTube Sénégal');
+  });
+
+  it('réserve une place à la tendance face à une actualité très recoupée', () => {
+    const news = [1, 2, 3, 4, 5].map((i) =>
+      video({ id: `news${String(i).padStart(7, '0')}`, channel: `Chaîne ${i}`, title: `Ada Fass Balla Gaye ${['arene', 'combat', 'lutte', 'victoire', 'revanche'][i - 1]}` }),
+    );
+    const signals = [{ title: 'Ada Fass bat Balla Gaye', publishedAt: at(1), source: 'Seneweb', kind: 'media' }];
+    const args = { ...base, maxPerTopic: 5, signals, videos: news, trending: chart(3) };
+    expect(selectCandidates(args).some((v) => v.trending)).toBe(false);
+    const out = selectCandidates({ ...args, reservedTrending: 1 });
+    expect(out).toHaveLength(5);
+    expect(out.filter((v) => v.trending).map((v) => v.trending)).toEqual([1]);
+  });
+
+  it('donne son rang à une vidéo déjà lue dans un flux, sans doublon', () => {
+    const [t] = chart(1);
+    const out = selectCandidates({ ...base, videos: [video({ id: t.id, url: t.url, title: t.title, mode: 'corrobore', channel: 'RAP221', publishedAt: at(1) })], trending: [t] });
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ channel: 'RAP221', trending: 1 });
+  });
+
+  it('ne contourne ni la charte ni les vidéos déjà connues', () => {
+    const [t] = chart(1);
+    const scandal = { ...t, id: 'scandale000', title: 'Scandale au palais' };
+    expect(selectCandidates({ ...base, videos: [], trending: [scandal, t], known: [`yt-${t.id}`] })).toEqual([]);
+  });
+});
+
+it('le nœud Tendances du workflow n’a pas de vraie clé et alimente « Trier »', () => {
+  const nodes = buildWorkflow().nodes;
+  const node = nodes.find((n) => n.name === 'Tendances YouTube SN');
+  const query = (node?.parameters as { queryParameters: { parameters: { name: string; value: string }[] } }).queryParameters.parameters;
+  expect(query.find((p) => p.name === 'key')?.value).toBe('VOTRE-CLE-YOUTUBE');
+  expect(JSON.stringify(buildWorkflow())).not.toMatch(/AIza[\w-]{20,}/);
+
+  const code = (name: string) => nodes.find((n) => n.name === name)?.parameters.jsCode as string;
+  const feeds = new Function(code('Sources'))() as { json: { kind: string } }[];
+  const entry = `<entry><yt:videoId>FPz7tMCy8S4</yt:videoId><title>Ada Fass et Balla Gaye</title><published>${new Date().toISOString()}</published></entry>`;
+  const responses = feeds.map((f, i) => ({ json: { data: f.json.kind === 'youtube' ? entry : '' }, pairedItem: { item: i } }));
+  const chartData = { items: [{ ...chartItem('trend000001'), snippet: { ...chartItem('trend000001').snippet, publishedAt: new Date().toISOString() } }] };
+  const nodeData = (name: string) =>
+    name === 'Sources'
+      ? { all: () => feeds }
+      : name === 'Tendances YouTube SN'
+        ? { first: () => ({ json: chartData }) }
+        : { first: () => ({ json: { known: [], pending: 0 } }) };
+  const out = new Function('$', '$input', code('Trier'))(nodeData, { all: () => responses }) as { json: { url: string } }[];
+  expect(out.map((o) => o.json.url)).toContain('https://www.youtube.com/watch?v=trend000001');
 });
 
 describe('file d’attente', () => {
