@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthorizedApiRequest } from '@/lib/auth';
 import { upsertIngestedVideo } from '@/lib/data';
-import { cleanTitle } from '@/lib/format';
+import { cleanCreatorName, cleanTitle, tiktokImageUrl } from '@/lib/format';
 import type { Category, VideoStatus } from '@/types';
 
 const VALID_CATEGORIES: Category[] = ['musique', 'humour', 'culture', 'societe', 'sport', 'religion'];
@@ -33,6 +33,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Titre invalide (3 à 140 caractères, sans lien).' }, { status: 400 });
   }
 
+  // Optional, sent by the TikTok collector: a cover outside TikTok's CDN is refused, never fetched.
+  const thumbnailUrl = tiktokImageUrl(body.thumbnailUrl);
+  if (body.thumbnailUrl !== undefined && !thumbnailUrl) {
+    return NextResponse.json({ error: 'Miniature invalide (https, CDN TikTok uniquement).' }, { status: 400 });
+  }
+  const creatorName = cleanCreatorName(body.creatorName);
+  if (body.creatorName !== undefined && !creatorName) {
+    return NextResponse.json({ error: 'Nom de créateur invalide (1 à 80 caractères, sans lien).' }, { status: 400 });
+  }
+
   if (!url || !VALID_CATEGORIES.includes(category as Category) || (status !== undefined && !VALID_STATUSES.includes(status as VideoStatus))) {
     return NextResponse.json({ error: 'Paramètres invalides.' }, { status: 400 });
   }
@@ -47,6 +57,8 @@ export async function POST(req: NextRequest) {
       status: status as VideoStatus | undefined,
       moderationScore,
       moderationReason,
+      thumbnailUrl,
+      creatorName,
     });
     revalidatePath('/app');
     revalidatePath('/app/tendances');

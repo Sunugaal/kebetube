@@ -12,7 +12,7 @@ import { suggestTrend } from '@/lib/attach';
 import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
 import { resolveVideoFromLink } from '@/lib/oembed';
-import { persistTikTokThumbnail } from '@/lib/storage';
+import { isStorageConfigured, persistTikTokThumbnail } from '@/lib/storage';
 import type { TopicInput } from '@/lib/topics';
 import type {
   Category,
@@ -386,16 +386,33 @@ export async function upsertIngestedVideo(input: {
   status?: VideoStatus;
   moderationScore?: number;
   moderationReason?: string;
+  /** TikTok cover read by a collector (signed CDN URL, already checked by the route); stored in S3. */
+  thumbnailUrl?: string;
+  /** Creator display name read by a collector; used only when the platform gave none. */
+  creatorName?: string;
 }): Promise<Video> {
   if (!isDatabaseConfigured()) {
     throw new Error('Base de données non configurée.');
   }
   await ensureSchema();
   const resolved = await resolveVideoFromLink(input.url);
-  const thumbnailUrl =
+  let thumbnailUrl =
     resolved.platform === 'tiktok'
       ? await persistTikTokThumbnail(resolved.id, resolved.rawThumbnailUrl)
       : resolved.rawThumbnailUrl;
+  // TikTok gave no cover (generated image): take the collector's one, if it can be stored for good.
+  let storedCover = false;
+  if (resolved.platform === 'tiktok' && thumbnailUrl.startsWith('/app/') && input.thumbnailUrl && isStorageConfigured()) {
+    try {
+      thumbnailUrl = await persistTikTokThumbnail(resolved.id, input.thumbnailUrl);
+      storedCover = true;
+    } catch (err) {
+      console.error('Miniature TikTok du collecteur ignorée :', err instanceof Error ? err.message : err);
+    }
+  }
+  // oEmbed only gave the "@handle" read from the URL.
+  const useCreator = resolved.platform === 'tiktok' && Boolean(input.creatorName) && resolved.creatorName.startsWith('@');
+  const creatorName = useCreator ? (input.creatorName as string) : resolved.creatorName;
 
   const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
   // Only a suggestion for a collected video (no status, no trend given).
@@ -409,9 +426,10 @@ export async function upsertIngestedVideo(input: {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, 'pending'), $12, $13)
        ON CONFLICT (id) DO UPDATE SET
          title = CASE WHEN $14 AND NOT $15 THEN videos.title ELSE EXCLUDED.title END,
-         creator_name = CASE WHEN $14 THEN videos.creator_name ELSE EXCLUDED.creator_name END,
+         -- A collector only replaces placeholders ("@handle", generated image), never a curator's choice.
+         creator_name = CASE WHEN $14 AND NOT ($17 AND videos.creator_name LIKE '@%') THEN videos.creator_name ELSE EXCLUDED.creator_name END,
          creator_url = COALESCE(EXCLUDED.creator_url, videos.creator_url),
-         thumbnail_url = CASE WHEN $14 THEN videos.thumbnail_url ELSE EXCLUDED.thumbnail_url END,
+         thumbnail_url = CASE WHEN $14 AND NOT ($16 AND videos.thumbnail_url LIKE '/app/%') THEN videos.thumbnail_url ELSE EXCLUDED.thumbnail_url END,
          category = CASE WHEN $11::text IS NULL THEN videos.category ELSE EXCLUDED.category END,
          note = COALESCE(EXCLUDED.note, videos.note),
          status = COALESCE($11::text, videos.status),
@@ -424,7 +442,7 @@ export async function upsertIngestedVideo(input: {
         resolved.sourceId,
         resolved.url,
         input.title ?? resolved.title,
-        resolved.creatorName,
+        creatorName,
         resolved.creatorUrl ?? null,
         thumbnailUrl,
         input.category,
@@ -434,6 +452,8 @@ export async function upsertIngestedVideo(input: {
         input.moderationReason ?? null,
         resolved.incomplete,
         input.title !== undefined,
+        storedCover,
+        useCreator,
       ],
     );
     // On creation only: a link a curator removed must not come back with the next collection.
