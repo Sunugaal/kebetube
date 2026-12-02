@@ -35,7 +35,7 @@ Deux sources sont gratuites, sans clé et sans quota : le flux RSS des chaînes 
 | API YouTube Data v3 | 0 €, clé Google | 10 000 unités/jour ; `search.list` limité à 100 appels/jour depuis juin 2026 ; `videos.list` = 1 unité | Stats complètes, durée, tendances par pays (`chart=mostPopular`, `regionCode=SN`) | Officiel | **Plus tard** : tendances SN et stats |
 | oEmbed Instagram | Clé Meta requise | App Meta + revue | Intégration | Officiel mais lourd à obtenir | **Non** pour la v0.2 |
 | API X (Twitter) | Payante | — | Les réactions des « twittos » | Officiel | **Non** : réactions sélectionnées à la main |
-| Scraping (yt-dlp, scrapers TikTok) | 0 € | Blocages, casse souvent | Tout | Contraire aux CGU | **Non** |
+| Scraping (yt-dlp, scrapers TikTok) | 0 € | Blocages, casse souvent | Tout | Contraire aux CGU | **Non**, sauf l'exception Apify ci-dessous |
 
 Ce qu'aucune source gratuite ne fournit : le contexte culturel, la catégorie et les réactions. Ils viennent forcément d'un humain (ou d'un brouillon IA relu), et c'est ce qui différencie Kebetube.
 
@@ -57,7 +57,15 @@ Un sujet confirmé par au moins deux sources différentes (ex. Google Trends + u
 
 **TikTok sans scraping (décision du 1er décembre 2026).** L'oEmbed TikTok ne donne plus titre, auteur ni miniature. Trois briques officielles le remplacent : (1) une page de veille privée, protégée par un mot de passe commun aux curateurs, avec les profils suivis intégrés (jusqu'à 10 vidéos récentes chacun) ; (2) le partage direct depuis l'application TikTok vers le formulaire (Android, Kebetube installé) ; (3) un contrôle d'existence par le lecteur officiel (erreur 1001). Rien n'est extrait de ces intégrations ni publié sans curateur. Les profils et hashtags ne sont pas montrés au public : leur contenu change sans contrôle.
 
-**Collecte automatique TikTok : non (2 décembre 2026).** Aucune API TikTok ne le permet : la Research API est réservée aux universités américaines et européennes, la Commercial Content API aux publicités de l'UE, et la Display API ne lit que les comptes des créateurs qui la connectent (piste écartée pour l'instant). Le palmarès « Tendances » de YouTube Sénégal (API officielle, 1 unité par passage) entre dans la collecte à la place : beaucoup de clips viraux sur TikTok y sont aussi. Détails dans `docs/phase3-collecte.md`.
+**Collecte automatique TikTok : exception Apify (2 décembre 2026).** Aucune API TikTok officielle ne le permet : la Research API est réservée aux universités américaines et européennes, la Commercial Content API aux publicités de l'UE, et la Display API ne lit que les comptes des créateurs qui la connectent (piste écartée pour l'instant). Le palmarès « Tendances » de YouTube Sénégal (API officielle, 1 unité par passage) entre dans la collecte à la place : beaucoup de clips viraux sur TikTok y sont aussi. Détails dans `docs/phase3-collecte.md`.
+
+Le propriétaire autorise malgré tout une collecte TikTok par Apify (`clockworks~tiktok-scraper`), seule exception à la règle « pas de scraping » :
+- plan gratuit d'Apify (5 $ de crédit par mois), plafond de 0,50 $ par passage, un passage par jour à 12 h (Dakar) ;
+- 15 comptes suivis, 2 vidéos par compte, 3 propositions au plus par jour, en `pending` ;
+- elle partage la limite de 15 vidéos en attente avec la collecte YouTube ;
+- seules des métadonnées sont lues (lien, légende, compteurs), la lecture passe par le lecteur officiel et un curateur publie.
+
+Risques acceptés : conditions d'utilisation de TikTok, panne si l'outil Apify casse, coût si le plan change. Si le crédit gratuit ne suffit plus ou si TikTok bloque l'outil, on arrête plutôt que de payer.
 
 **Modèle.** Une *Tendance* = un titre, ses hashtags (#…), un court contexte, un statut (montante, au pic, retombée) et ses vidéos liées, YouTube et TikTok mélangées. Une vidéo peut appartenir à plusieurs tendances. Chaque tendance a sa page `/tendances/<slug>`, partageable.
 
