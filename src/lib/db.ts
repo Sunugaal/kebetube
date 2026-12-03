@@ -122,6 +122,7 @@ UPDATE trends SET last_signal_at = updated_at WHERE last_signal_at IS NULL;
 ALTER TABLE trends ADD COLUMN IF NOT EXISTS auto_generated_at TIMESTAMPTZ;
 ALTER TABLE trends ADD COLUMN IF NOT EXISTS topic_id INTEGER;
 ALTER TABLE trends ADD COLUMN IF NOT EXISTS generated_by TEXT;
+    ALTER TABLE trends ADD COLUMN IF NOT EXISTS sensitive BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS idx_videos_status_added ON videos (status, added_at DESC);
 CREATE INDEX IF NOT EXISTS idx_video_trends_slug ON video_trends (trend_slug);

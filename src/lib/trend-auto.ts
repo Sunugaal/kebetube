@@ -2,7 +2,7 @@
  * Automatic trends (PRD docs/prd-tendances-auto.md): lifecycle, draft validation, fact check.
  * Pure, so it is tested without a database or a model.
  */
-import { isExcluded, keywords, normalizeText } from '../../scripts/collecte/core.mjs';
+import { charterLevel, keywords, normalizeText } from '../../scripts/collecte/core.mjs';
 import type { Category, Trend, TrendStatus } from '@/types';
 
 const HOUR = 3600 * 1000;
@@ -20,6 +20,8 @@ export const TREND_MIN_SOURCES = 5;
 export const CANDIDATE_HOURS = 48;
 /** Trends created without a curator per UTC day. */
 export const AUTO_TREND_DAILY_CAP = 3;
+/** Sensitive drafts (charter V2) per UTC day, each waiting for a curator. */
+export const SENSITIVE_DRAFT_DAILY_CAP = 2;
 
 /** Status from the dates alone: rising while young, peak while sources keep coming, then faded. */
 export function trendStatusFor(startedAt: string, lastSignalAt: string, now: number): TrendStatus {
@@ -58,10 +60,11 @@ export interface TrendDraft {
 
 const CATEGORIES: Category[] = ['musique', 'humour', 'culture', 'societe', 'sport', 'religion'];
 
-/** Words the V1 charter keeps out of a trend, on top of the collection's list. */
-const TREND_EXCLUDED = new Set(
-  ('armee armees militaire militaires enquete enquetes accident accidents victime victimes blesse blesses ' +
-    'incendie dementi rumeur rumeurs plainte proces condamne prison guerre attentat').split(' '),
+/** Words that judge: refused in a sensitive draft, which must stay neutral (charter V2). */
+const JUDGING = new Set(
+  ('scandaleux scandaleuse honteux honteuse honte humilie humiliee humiliation coupable coupables criminel criminelle ' +
+    'traitre traitres mensonge mensonges menteur escroc escroquerie corrompu corrompus voleur voleurs incompetent ' +
+    'catastrophique inadmissible inacceptable mascarade').split(' '),
 );
 
 function text(value: unknown, min: number, max: number): string | null {
@@ -98,10 +101,16 @@ function draftText(d: Pick<TrendDraft, 'title' | 'summary' | 'context'>): string
   return [d.title, d.summary, ...d.context].join(' ');
 }
 
-/** True when the charter keeps the subject out (draft or source titles). */
-export function breaksCharter(d: Pick<TrendDraft, 'title' | 'summary' | 'context'>, titles: string[]): boolean {
-  const all = [draftText(d), ...titles].join(' ');
-  return isExcluded(all) || normalizeText(all).split(' ').some((w) => TREND_EXCLUDED.has(w));
+/** Charter V2 level of a draft and its sources: "interdit", "sensible" or "libre". */
+export function draftCharterLevel(d: Pick<TrendDraft, 'title' | 'summary' | 'context'>, titles: string[]): 'interdit' | 'sensible' | 'libre' {
+  const levels = [draftText(d), ...titles].map((t) => charterLevel(t));
+  if (levels.includes('interdit')) return 'interdit';
+  return levels.includes('sensible') ? 'sensible' : 'libre';
+}
+
+/** Words of the draft that judge instead of describing (refused in a sensitive draft). */
+export function judgingWords(d: Pick<TrendDraft, 'title' | 'summary' | 'context'>): string[] {
+  return [...new Set(normalizeText(draftText(d)).split(' ').filter((w) => JUDGING.has(w)))];
 }
 
 /**

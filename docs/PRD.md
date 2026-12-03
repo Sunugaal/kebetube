@@ -188,7 +188,7 @@ Une seconde revue (ChatGPT, 30 novembre 2026) converge avec la première et ajou
 | Indicateur principal | Nombre de lecteurs qui reviennent au moins 3 jours différents par semaine |
 | 3 tendances par jour au départ, édition réduite possible | Retenu : budget cible d'environ 1 h par jour à deux |
 
-**Charte éditoriale V1**
+**Charte éditoriale V1** (remplacée le 3 décembre 2026 par la [charte V2 « actualité neutre »](./proposition-charte-actualite.md) : l'actualité politique, judiciaire et sécuritaire est couverte, toujours validée par un curateur)
 
 | Thème | Règle |
 | --- | --- |

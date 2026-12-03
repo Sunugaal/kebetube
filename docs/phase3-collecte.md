@@ -5,7 +5,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 ## Fonctionnement
 
 1. **Lire** : RSS des chaînes YouTube, RSS de médias sénégalais, Google Trends SN, et le palmarès « Tendances » de YouTube Sénégal (API officielle, voir plus bas). Aucun scraping. Un flux en panne est ignoré ; si aucune vidéo n'est lue, le workflow échoue pour être vu.
-2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle, faits divers, drames et migration (liste de mots, donc imparfaite) ; les émissions entières (matinales, JT, Midi Show) ne sont pas proposées.
+2. **Filtrer** : vidéos de moins de 18 h ; la charte V2 ([actualité neutre](./proposition-charte-actualite.md)) écarte l'interdit (faits divers sur des particuliers, contenus intimes, drogue, revues de presse) ; un sujet sensible (politique, justice, armée, migration, drames, religion) est gardé mais jamais publié sans curateur, ni par la collecte ni par l'app (liste de mots, donc imparfaite) ; les émissions entières (matinales, JT, Midi Show) ne sont pas proposées.
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
 4. **Mesurer (Top YouTube)** : une vidéo qui atteint 3 fois la médiane des vues des vidéos plus anciennes de sa chaîne (au moins 1 000 vues, 5 vidéos de recul) décolle : elle entre sans confirmation et pèse comme deux sources. Les vues viennent du flux RSS, donc sans clé ; le PRD prévoyait l'API. Les émissions quotidiennes sont ignorées.
 5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme, 1 aux tendances YouTube SN (2 au plus par passage). Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les vidéos publiées automatiquement ne comptent pas, et une vidéo collectée en attente depuis plus de 72 h est rejetée. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.
@@ -91,7 +91,7 @@ Voir [le PRD](./prd-tendances-auto.md). En bref :
 | Route (clé requise) | Rôle |
 | --- | --- |
 | `GET /api/ingest/trends` | Sujets candidats : `new`, 5 sources au moins, moins de 48 h, sans tendance existante |
-| `POST /api/ingest/trends` | `{ topicId, title, summary, context, hashtags, category, generatedBy }` : publie (201), ravive l'existante (200) ou refuse (400 format, 404, 409 déjà traité, 422 charte ou fait absent des sources, 429 plafond de 3 par jour) |
+| `POST /api/ingest/trends` | `{ topicId, title, summary, context, hashtags, category, generatedBy }` : publie (201), ravive l'existante (200) ou refuse (400 format, 404, 409 déjà traité, 422 interdit, fait absent des sources ou ton non neutre, 429 plafond de 3 par jour). Un sujet sensible est enregistré non publié (`sensitive: true` dans la réponse) ; 409 aussi quand le plafond de 2 brouillons sensibles par jour est atteint |
 | `GET /api/ingest/auto-published` | Contient aussi `trends`, les tendances créées sur la période |
 
 Le rédacteur est un script du serveur d'automatisation (hors de ce dépôt), lancé après chaque collecte.

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import trendsData from '@/data/trends.json';
 import type { Trend } from '@/types';
 import {
-  breaksCharter,
+  draftCharterLevel,
+  judgingWords,
   listedTrends,
   matchTrendForTopic,
   parseTrendDraft,
@@ -86,11 +87,16 @@ describe('ungroundedFacts', () => {
   });
 });
 
-describe('breaksCharter', () => {
-  it('écarte armée, justice et faits divers', () => {
+describe('charte V2', () => {
+  it('classe armée et justice en sensible, un meurtre en interdit, les CAF Awards en libre', () => {
     const t = ['Fuite de documents : l’armée sénégalaise dément et ouvre une enquête'];
-    expect(breaksCharter({ ...draft, title: 'Fuite de documents militaires' }, t)).toBe(true);
-    expect(breaksCharter(draft, titles)).toBe(false);
+    expect(draftCharterLevel({ ...draft, title: 'Fuite de documents militaires' }, t)).toBe('sensible');
+    expect(draftCharterLevel(draft, ['Un homme poignardé à Pikine'])).toBe('interdit');
+    expect(draftCharterLevel(draft, titles)).toBe('libre');
+  });
+  it('repère les mots qui jugent', () => {
+    expect(judgingWords({ ...draft, summary: 'Une fuite honteuse : l’armée humiliée selon plusieurs médias.' })).toEqual(['honteuse', 'humiliee']);
+    expect(judgingWords(draft)).toEqual([]);
   });
 });
 

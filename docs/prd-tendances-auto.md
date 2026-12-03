@@ -45,7 +45,7 @@ Un brouillon refusé par l'app pour un nom ou un chiffre inventé est réécrit 
 
 L'app est la seule à décider : un rédacteur ne fait que proposer.
 - **Format** : titre de 6 à 80 caractères, résumé de 30 à 220, 2 ou 3 phrases de contexte, 2 hashtags au moins, catégorie connue, aucun lien.
-- **Charte V1** : la liste de mots de la collecte (politique, justice, faits divers, migration), plus armée, enquête, accident, victime, rumeur, procès, guerre. Testée sur le brouillon **et** les titres des sources. Un sujet hors charte est marqué `ignored`.
+- **Charte V2 « actualité neutre »** ([proposition adoptée](./proposition-charte-actualite.md)), testée sur le brouillon **et** les titres des sources. Sujet **interdit** : marqué `ignored`. Sujet **sensible** (politique, justice, armée, migration, drames, religion) : la tendance est enregistrée **non publiée** (`sensitive`), un curateur la publie dans NocoDB ; un brouillon sensible qui juge (« honteux », « coupable », « mascarade »…) est refusé (422 « Ton non neutre »), 2 brouillons sensibles par jour au plus (409 au-delà, le sujet reste `new`).
 - **Faits vérifiés** : tout nom propre (mot en majuscule hors début de phrase) et tout nombre du brouillon doit figurer dans les titres des sources. Sinon refus (422) avec la liste. Ce contrôle a bloqué « Real Madrid », « Lagos » et « Ismaila Sarr » inventés pendant les essais.
 - **Doublon** : si une tendance existante, même retombée, couvre le sujet (mots du sujet ou du titre proposé), elle est seulement ravivée.
 - **Plafond** : 3 tendances automatiques par jour UTC (429 au-delà).
@@ -95,7 +95,7 @@ Qualité d'Ollama : correcte avec la consigne stricte (étapes, exemple, faits t
 | Risque | Mitigation |
 | --- | --- |
 | Erreur de contexte culturel publiée | Faits limités aux titres, contrôle des noms et chiffres, plafond 3 par jour, résumé de 20 h, retrait en un clic |
-| Sujet sensible publié | Double charte (mots + jugement de l'IA), testée sur les sources |
+| Sujet sensible publié par erreur | Liste de mots sur le brouillon et les sources : un sujet sensible n'est jamais publié sans curateur |
 | Sujet confus (titres de deux sujets fusionnés) | L'IA doit trouver le sujet majoritaire ; contrôle des faits ; doublon détecté sur le titre proposé |
 | Ollama occupé ou en panne | Attente 10 min, puis OpenRouter si clé, sinon le sujet est repris au passage suivant (48 h) |
 | Statut d'une tendance manuelle écrasé | Documenté ; la règle est la même pour toutes |
@@ -103,5 +103,5 @@ Qualité d'Ollama : correcte avec la consigne stricte (étapes, exemple, faits t
 ## Pas encore fait
 
 - Rédaction sans modèle, en alternative ou en secours : gabarit rempli à partir des titres (mots du sujet, nombre de sources, catégorie), éventuellement dans un workflow n8n. Moins lisible, mais sans risque d'invention.
-- Charte des sujets d'actualité (armée, justice) : à rediscuter, la V1 les exclut.
+- Charte V2 adoptée et construite le 3 décembre 2026 (voir plus haut).
 - Mesurer après une semaine (KEBE-43) : tendances créées, retirées, refus par motif.

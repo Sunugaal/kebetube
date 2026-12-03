@@ -6,6 +6,8 @@ import {
   confirmedTopics,
   freeSlots,
   isExcluded,
+  isSensitive,
+  charterLevel,
   keywords,
   parseRssFeed,
   parseYouTubeFeed,
@@ -68,9 +70,15 @@ describe('sujets', () => {
     expect(sharedKeywords('Les dessous des millions de FCFA', 'Les millions de FCFA')).toEqual([]);
   });
 
-  it('écarte politique et faits divers, sans écarter la mémoire de Thiaroye', () => {
-    expect(isExcluded('L’arrivée de SONKO à la cérémonie')).toBe(true);
-    expect(isExcluded('Massacre de Thiaroye : 82 ans après')).toBe(false);
+  it('charte V2 : écarte l’interdit, garde le sensible pour un curateur, laisse le reste libre', () => {
+    expect(charterLevel('Un homme poignardé à Pikine')).toBe('interdit');
+    expect(isExcluded('Un homme poignardé à Pikine')).toBe(true);
+    expect(charterLevel('L’arrivée de SONKO à la cérémonie')).toBe('sensible');
+    expect(isExcluded('L’arrivée de SONKO à la cérémonie')).toBe(false);
+    expect(isSensitive('Fuite de documents militaires : l’armée réagit')).toBe(true);
+    expect(isSensitive('Magal de Touba 2026')).toBe(true);
+    expect(charterLevel('Massacre de Thiaroye : 82 ans après')).toBe('libre');
+    expect(charterLevel('Wally Seck au Grand Théâtre')).toBe('libre');
   });
 });
 
@@ -113,9 +121,14 @@ describe('selectCandidates', () => {
     expect(select(news, signals)).toHaveLength(15);
   });
 
-  it('écarte drames, migration et émissions génériques', () => {
-    for (const title of ['Midi Show - Mondial U17', 'Dans emmison matinale d sport', 'Un drame à Bargny', 'Immigration clandestine : le débat']) {
+  it('écarte l’interdit et les émissions génériques, garde drames et migration pour un curateur', () => {
+    for (const title of ['Midi Show - Mondial U17', 'Dans emmison matinale d sport', 'Un homme poignardé à Bargny', 'Revue de presse du jour']) {
       expect(select([video({ mode: 'direct', title })])).toEqual([]);
+    }
+    for (const title of ['Un drame à Bargny', 'Immigration clandestine : le débat']) {
+      const [kept] = select([video({ mode: 'direct', title })]);
+      expect(kept).toBeDefined();
+      expect(isAutoPublishable({ ...kept, trending: 1 }, { now, maxAgeDays: 7, maxTrendingRank: 20, minConfirmations: 1 })).toBe(false);
     }
     expect(select([video({ mode: 'direct', title: '4e édition du festival de rap' })])).toHaveLength(1);
   });
@@ -147,6 +160,12 @@ describe('publication automatique', () => {
     const [candidate] = select([video({ mode: 'direct', title: 'Nouveau sketch exclusif' })]);
     expect(isAutoPublishable(candidate, rules)).toBe(false);
     expect(toIngestPayload(candidate, rules)).not.toHaveProperty('autoPublish');
+  });
+  it('ne publie jamais seul un sujet sensible, même confirmé', () => {
+    const [candidate] = select([video({ title: 'Le ministre répond à Ada Fass' })], [signal('Ada Fass et le ministre')]);
+    expect(candidate.confirmedBy.length).toBeGreaterThan(0);
+    expect(isAutoPublishable(candidate, rules)).toBe(false);
+    expect(toIngestPayload(candidate, rules).moderationReason).toContain('sujet sensible');
   });
   it('publie le haut des tendances, pas le bas, et jamais au-delà de 7 jours', () => {
     const base = { confirmedBy: [], publishedAt: at(48) };
@@ -287,7 +306,7 @@ describe('tendances YouTube Sénégal', () => {
 
   it('ne contourne ni la charte ni les vidéos déjà connues', () => {
     const [t] = chart(1);
-    const scandal = { ...t, id: 'scandale000', title: 'Scandale au palais' };
+    const scandal = { ...t, id: 'scandale000', title: 'Sextape au palais' };
     expect(selectCandidates({ ...base, videos: [], trending: [scandal, t], known: [`yt-${t.id}`] })).toEqual([]);
   });
 });
@@ -359,7 +378,7 @@ describe('velocity', () => {
   });
 
   it('ne contourne pas la charte', () => {
-    expect(select([video({ views: 4000, title: 'Sonko répond' }), ...older(1000)])).toEqual([]);
+    expect(select([video({ views: 4000, title: 'Cocaïne saisie au port' }), ...older(1000)])).toEqual([]);
   });
 });
 

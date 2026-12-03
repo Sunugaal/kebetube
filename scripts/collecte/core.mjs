@@ -19,13 +19,25 @@ const STOPWORDS = new Set(
     'bande annonce clip audio official video lyrics feat prod').split(' '),
 );
 
-/** V1 editorial charter: political conflict, crime news and private scandals stay out. */
-const EXCLUDED = new Set(
+/**
+ * Editorial charter V2 "neutral news" (docs/proposition-charte-actualite.md, adopted 2026-12-03).
+ * Forbidden: never published, the subject is dropped (crime on private people, intimate content,
+ * outing, drugs, press reviews). Sensitive: kept, but a curator validates before anything is
+ * published (politics, institutions, justice, army, public economy, migration, collective dramas,
+ * religion). Everything else is free.
+ */
+const FORBIDDEN = new Set(
+  ('meurtre meurtrier assassinat assassine viol violee poignarde tue tuee cadavre suicide sextape ' +
+    'homosexuel homosexuels drogue cocaine crack revue').split(' '),
+);
+const SENSITIVE = new Set(
   ('sonko diomaye macky pastef apr fdr assemblee depute deputes ministre ministres gouvernement opposition election ' +
     'elections electoral dissolution decret lfr fmi budget politique politiques parquet tribunal procureur justice ' +
-    'meurtre meurtrier assassinat assassine viol violee poignarde tue tuee cadavre meurt deces drogue cocaine crack arrete arrestation ' +
-    'interpelle interpellations naufrage migrants pirogue barca barsakh mort morte suicide scandale homosexuel ' +
-    'homosexuels sextape revue drame drames immigration emigration clandestin clandestins clandestine clandestines').split(' '),
+    'arrete arrestation interpelle interpellations plainte proces condamne prison enquete enquetes ' +
+    'armee armees militaire militaires guerre attentat ' +
+    'naufrage migrants pirogue barca barsakh immigration emigration clandestin clandestins clandestine clandestines ' +
+    'mort morte meurt deces drame drames accident accidents victime victimes blesse blesses incendie ' +
+    'scandale rumeur rumeurs dementi').split(' '),
 );
 
 const RELIGION = new Set('gamou magal ziarra tabaski korite tamkharit ramadan serigne khalif mosquee touba tivaouane'.split(' '));
@@ -48,8 +60,22 @@ export function keywords(text) {
   return [...new Set(words)];
 }
 
+/** "interdit", "sensible" or "libre" (charter V2). Religious events count as sensitive. */
+export function charterLevel(text) {
+  const words = normalizeText(text).split(' ');
+  if (words.some((w) => FORBIDDEN.has(w))) return 'interdit';
+  if (words.some((w) => SENSITIVE.has(w) || RELIGION.has(w))) return 'sensible';
+  return 'libre';
+}
+
+/** Dropped by the collection: forbidden by the charter. */
 export function isExcluded(text) {
-  return normalizeText(text).split(' ').some((w) => EXCLUDED.has(w));
+  return charterLevel(text) === 'interdit';
+}
+
+/** Kept, but never published without a curator. */
+export function isSensitive(text) {
+  return charterLevel(text) === 'sensible';
 }
 
 function decode(value) {
@@ -309,7 +335,10 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
   return kept;
 }
 
-/** Subjects carried by at least two different sources, for the curators' morning review. */
+/**
+ * Subjects carried by at least two different sources, for the curators' morning review. Forbidden
+ * titles are dropped; sensitive ones are kept (the app sends their trend to a curator).
+ */
 export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 10 }) {
   const items = [
     ...videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours)).map((v) => ({ title: v.title, source: v.channel })),
@@ -346,9 +375,11 @@ export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 1
 /**
  * Published without a curator (decided 2026-12-03): confirmed by at least `minConfirmations` other
  * sources, or in the top `maxTrendingRank` of the YouTube SN chart, and at most `maxAgeDays` old.
- * Foreign-language clips never get here (parseYouTubeTrending). Anything else waits for a curator.
+ * Foreign-language clips never get here (parseYouTubeTrending). A sensitive subject (charter V2) never
+ * qualifies. Anything else waits for a curator.
  */
 export function isAutoPublishable(candidate, { now, maxAgeDays, maxTrendingRank, minConfirmations }) {
+  if (isSensitive(candidate.title)) return false; // charter V2: a curator validates sensitive subjects
   if (!isRecent(candidate.publishedAt, now, maxAgeDays * 24)) return false;
   const charted = Boolean(candidate.trending) && candidate.trending <= maxTrendingRank;
   return charted || candidate.confirmedBy.length >= minConfirmations;
@@ -366,6 +397,7 @@ export function toIngestPayload(candidate, autoPublish = /** @type {any} */ (nul
   if (candidate.confirmedBy.length > 0) {
     parts.push(`sujet « ${candidate.topic.join(' ')} » aussi chez ${candidate.confirmedBy.slice(0, 4).join(', ')}`);
   }
+  if (isSensitive(candidate.title)) parts.push('sujet sensible : validation par un curateur');
   const reason = parts.join(' ; ');
   const payload = { url: candidate.url, category: candidate.category, moderationReason: reason.slice(0, 300) };
   return autoPublish && isAutoPublishable(candidate, autoPublish) ? { ...payload, autoPublish: true } : payload;
