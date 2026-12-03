@@ -103,7 +103,7 @@ Les tweets passent par la même charte que les autres sources. Le propriétaire 
 
 ## Questions ouvertes
 
-- Liste des comptes X suivis : proposition ci-dessous, à valider par le propriétaire.
+- Liste des comptes X suivis : **validée le 3 décembre 2026** (les 14 comptes ci-dessous et les 4 comptes personnels repérés dans l'essai).
 
 ## Essai du 3 décembre 2026 et comptes proposés
 
@@ -130,9 +130,9 @@ Essai réel avec `xquik/x-tweet-scraper` sur le plan gratuit :
 
 Écartés : comptes inactifs depuis des mois ou des années (`@senepeople`, `@xibaaru`, `@Rts1senegal`, `@dakarmatin`, `@dakarbuzz`, `@lesoleilSN`, `@kewoulo`), homonyme douteux (`@SenePlus`, 11 abonnés), et une vingtaine de pseudos devinés qui n'existent pas ou ne publient rien (RTS, 2STV, Leral, Le Quotidien, CNG de lutte, Youssou Ndour…).
 
-**Manques** : la culture, la musique, l'humour et la lutte sont presque absents de la liste, alors que ce sont les cœurs de Kebetube. Sur X, ces milieux passent surtout par des comptes personnels. Pistes :
+**Manques** : la culture, la musique, l'humour et la lutte sont presque absents de la liste. Ils doivent y être. Sur X, ces milieux passent surtout par des comptes personnels. Pistes :
 1. retrouver sur X les créateurs TikTok déjà validés ;
-2. ajouter des comptes personnels très engagés repérés dans l'essai, après relecture de leur fil par le propriétaire. Ce sont des particuliers : leurs pseudos restent dans la configuration du workflow, pas dans ce dépôt ;
+2. 4 comptes personnels très engagés repérés dans l'essai, acceptés par le propriétaire. Ce sont des particuliers : leurs pseudos restent dans la configuration du workflow, pas dans ce dépôt ;
 3. faire évoluer la liste chaque semaine avec les auteurs sénégalais les plus repris dans la recherche par mots-clés, comme pour les chaînes YouTube découvertes.
 
 Les médias d'actualité (Seneweb, Dakaractu, PressAfrik, APS) parlent surtout de politique : leur apport dépend de la [charte « actualité neutre »](./proposition-charte-actualite.md).

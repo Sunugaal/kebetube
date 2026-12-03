@@ -1,6 +1,6 @@
 # Proposition : charte V2 « actualité neutre »
 
-Rédigée le 3 décembre 2026 à la demande du propriétaire. Statut : **proposition, à décider**. Remplacerait la [charte éditoriale V1](./PRD.md#deuxième-revue-et-charte-éditoriale).
+Rédigée le 3 décembre 2026 à la demande du propriétaire. Statut : **adoptée par le propriétaire le 3 décembre 2026**, à construire. Remplace la [charte éditoriale V1](./PRD.md#deuxième-revue-et-charte-éditoriale).
 
 ## Pourquoi changer
 
@@ -57,9 +57,11 @@ Les sujets écartés depuis le lancement (comme la fuite de documents) peuvent �
 
 Publier automatiquement l'actualité, avec les seules règles d'écriture. C'est plus rapide, mais un modèle de 4 milliards de paramètres qui se trompe sur une affaire judiciaire engage Kebetube. On pourra rouvrir la question après un mois de brouillons validés, avec les chiffres : brouillons corrigés, refusés ou publiés tels quels.
 
-## À décider
+## Décisions du propriétaire (3 décembre 2026)
 
-1. Adopter les trois niveaux (libre, sensible, interdit) ?
-2. Validation humaine obligatoire pour le sensible (recommandé), ou publication automatique ?
-3. Remettre en attente la fuite de documents militaires pour en faire le premier essai ?
-4. Consulter un juriste avant l'ouverture publique (déjà prévu) : qui, et quand ?
+| Question | Décision |
+| --- | --- |
+| Trois niveaux (libre, sensible, interdit) | Oui |
+| Validation humaine pour le sensible | Oui |
+| Fuite de documents militaires comme premier essai | Oui |
+| Juriste | Tâche Plane KEBE-22 complétée : faire valider la charte V2 avant l'ouverture publique |
