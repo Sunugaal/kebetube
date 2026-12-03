@@ -1,6 +1,6 @@
 # Phase 3 : collecte automatique
 
-Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, repère les sujets portés par plusieurs sources et **propose** des vidéos via `POST /api/ingest/video`. Elles arrivent en `pending` : un curateur publie.
+Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, repère les sujets portés par plusieurs sources et envoie des vidéos via `POST /api/ingest/video`. Les plus sûres sont publiées directement (voir « Publication automatique »), les autres arrivent en `pending` : un curateur publie.
 
 ## Fonctionnement
 
@@ -8,7 +8,7 @@ Deux fois par jour (11 h et 18 h à Dakar), la collecte lit des flux publics, re
 2. **Filtrer** : vidéos de moins de 18 h ; la charte V1 écarte politique conflictuelle, faits divers, drames et migration (liste de mots, donc imparfaite) ; les émissions entières (matinales, JT, Midi Show) ne sont pas proposées.
 3. **Recouper** : deux titres parlent du même sujet s'ils partagent deux mots significatifs. Une chaîne `corrobore` (généraliste) doit être confirmée par une autre source ; une chaîne `direct` (série, musique, sport) passe toujours.
 4. **Mesurer (Top YouTube)** : une vidéo qui atteint 3 fois la médiane des vues des vidéos plus anciennes de sa chaîne (au moins 1 000 vues, 5 vidéos de recul) décolle : elle entre sans confirmation et pèse comme deux sources. Les vues viennent du flux RSS, donc sans clé ; le PRD prévoyait l'API. Les émissions quotidiennes sont ignorées.
-5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme, 1 aux tendances YouTube SN (2 au plus par passage). Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.
+5. **Proposer** : 5 vidéos au plus par passage, 2 par chaîne, 2 par sujet, les plus confirmées d'abord ; 1 place reste aux chaînes `direct` que personne ne confirme, 1 aux tendances YouTube SN (2 au plus par passage). Une vidéo déjà en base n'est pas reproposée. **Dès 15 vidéos collectées en attente, la collecte ne propose plus rien** (`maxPending`) et n'enregistre que les sujets : elle reprend quand la file descend. Les vidéos publiées automatiquement ne comptent pas, et une vidéo collectée en attente depuis plus de 72 h est rejetée. Les envois publics ont leur propre file : ils ne comptent pas et ne peuvent pas arrêter la collecte. La raison est écrite dans `moderation_reason`.
 
 ## Fichiers
 
@@ -38,6 +38,26 @@ Champs facultatifs pour TikTok, envoyés par la collecte Apify (`kebetube-collec
 Quand une vidéo collectée est **créée**, l'app lui suggère une tendance active si son titre en partage deux mots significatifs (titre, accroche, hashtags) ou tous les mots du slug. En cas d'égalité, rien. Un lien retiré par un curateur ne revient pas. La vidéo reste `pending`.
 
 `GET /api/ingest/queue` (clé requise) renvoie les identifiants connus, le nombre de vidéos collectées en attente (`pending`) et celui des envois publics en attente (`submitted`).
+
+## Publication automatique (3 décembre 2026)
+
+La collecte ajoute `"autoPublish": true` au corps envoyé quand la vidéo (`isAutoPublishable`, réglages `autoPublish` de `sources.json`) :
+- est confirmée par au moins une autre source (`minConfirmations` : 1), ou classée dans le top 20 des tendances YouTube Sénégal (`maxTrendingRank`) ;
+- a moins de 7 jours (`maxAgeDays`) ;
+- n'est pas en langue étrangère (déjà écartée par les tendances ; les chaînes suivies sont sénégalaises).
+
+Ce n'est qu'une demande. Le serveur publie seulement :
+- une vidéo **YouTube** (jamais TikTok) ;
+- nouvelle ou encore `pending` : une vidéo rejetée ou masquée par un curateur le reste ;
+- dans la limite de **6 par jour** (jour UTC, donc celui de Dakar), pour les deux collectes réunies. Au-delà, elle arrive en `pending`.
+
+Un `status` explicite gagne toujours sur `autoPublish`. Une vidéo publiée ainsi ne reçoit pas de tendance suggérée (la suggestion est faite pour être vérifiée). La colonne `auto_published_at` garde la date de publication automatique.
+
+**Résumé quotidien** : `GET /api/ingest/auto-published?hours=24` (clé requise, 1 à 168 h) liste ce qui est parti sans curateur, avec le statut actuel (une vidéo masquée depuis y figure encore).
+
+**Rejet après 72 h** : à chaque appel de `GET /api/ingest/queue`, donc à chaque passage d'une collecte, les vidéos **collectées** en `pending` depuis plus de 72 h passent en `rejected`, avec la raison ajoutée à `moderation_reason`. Les propositions du public ne sont jamais rejetées ainsi. La file ne peut donc plus rester pleine.
+
+**Gaming** : écarté des tendances, sauf en français (langue de la vidéo ou de l'audio) ou venant d'une chaîne au nom sénégalais (Sénégal, 221, Dakar, Galsen, wolof, SN).
 
 ## Sujets confirmés
 

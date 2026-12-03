@@ -372,6 +372,29 @@ export async function submitVideo(input: {
   }
 }
 
+/** Videos the collection may publish without a curator per day (Dakar day = UTC day). */
+export const AUTO_PUBLISH_DAILY_CAP = 6;
+/** A collected video nobody handled in this time is rejected, so the queue never stays full. */
+export const PENDING_EXPIRY_HOURS = 72;
+
+async function autoPublishedToday(): Promise<number> {
+  const { rows } = await getPool().query<{ count: string }>(
+    `SELECT COUNT(*) AS count FROM videos WHERE auto_published_at >= date_trunc('day', NOW(), 'UTC')`,
+  );
+  return Number(rows[0]?.count ?? 0);
+}
+
+/** Published by the collection in the last `hours`, newest first: the curators' daily digest. */
+export async function getAutoPublishedVideos(hours: number): Promise<Video[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const { rows } = await getPool().query<VideoRow>(
+    `${VIDEO_SELECT} WHERE v.auto_published_at > NOW() - make_interval(hours => $1) GROUP BY v.id ORDER BY v.auto_published_at DESC`,
+    [hours],
+  );
+  return rows.map(mapVideo);
+}
+
 /**
  * Without an explicit `status` (automatic collection), a new video is created as pending and a known
  * one keeps the status and category a curator gave it: collecting it again must never unpublish it.
@@ -390,6 +413,8 @@ export async function upsertIngestedVideo(input: {
   thumbnailUrl?: string;
   /** Creator display name read by a collector; used only when the platform gave none. */
   creatorName?: string;
+  /** Asked by the collection for a strong YouTube video: published within the daily cap, else pending. */
+  autoPublish?: boolean;
 }): Promise<Video> {
   if (!isDatabaseConfigured()) {
     throw new Error('Base de données non configurée.');
@@ -414,16 +439,21 @@ export async function upsertIngestedVideo(input: {
   const useCreator = resolved.platform === 'tiktok' && Boolean(input.creatorName) && resolved.creatorName.startsWith('@');
   const creatorName = useCreator ? (input.creatorName as string) : resolved.creatorName;
 
-  const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
-  // Only a suggestion for a collected video (no status, no trend given).
-  const suggested = input.status || input.trendSlugs ? null : suggestTrend(input.title ?? resolved.title, await getTrends());
   const pool = getPool();
+  // Never for TikTok (the link proves nothing about who made the video) nor over the daily cap.
+  const autoPublish =
+    Boolean(input.autoPublish) && !input.status && resolved.platform === 'youtube' && (await autoPublishedToday()) < AUTO_PUBLISH_DAILY_CAP;
+  const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
+  // Only a suggestion for a curator to check: never on a video that goes public without one.
+  const suggested =
+    input.status || input.trendSlugs || autoPublish ? null : suggestTrend(input.title ?? resolved.title, await getTrends());
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query<VideoRow & { created: boolean }>(
-      `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, 'pending'), $12, $13)
+      `INSERT INTO videos (id, platform, source_id, url, title, creator_name, creator_url, thumbnail_url, category, note, status, moderation_score, moderation_reason, auto_published_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, COALESCE($11::text, CASE WHEN $18 THEN 'published' ELSE 'pending' END), $12, $13,
+               CASE WHEN $18 THEN NOW() END)
        ON CONFLICT (id) DO UPDATE SET
          title = CASE WHEN $14 AND NOT $15 THEN videos.title ELSE EXCLUDED.title END,
          -- A collector only replaces placeholders ("@handle", generated image), never a curator's choice.
@@ -432,7 +462,9 @@ export async function upsertIngestedVideo(input: {
          thumbnail_url = CASE WHEN $14 AND NOT ($16 AND videos.thumbnail_url LIKE '/app/%') THEN videos.thumbnail_url ELSE EXCLUDED.thumbnail_url END,
          category = CASE WHEN $11::text IS NULL THEN videos.category ELSE EXCLUDED.category END,
          note = COALESCE(EXCLUDED.note, videos.note),
-         status = COALESCE($11::text, videos.status),
+         -- Auto-publication only promotes a video still pending: never one a curator rejected or hid.
+         status = COALESCE($11::text, CASE WHEN $18 AND videos.status = 'pending' THEN 'published' ELSE videos.status END),
+         auto_published_at = CASE WHEN $11::text IS NULL AND $18 AND videos.status = 'pending' THEN NOW() ELSE videos.auto_published_at END,
          moderation_score = COALESCE($12, videos.moderation_score),
          moderation_reason = CASE WHEN $11::text IS NULL THEN COALESCE(videos.moderation_reason, $13) ELSE COALESCE($13, videos.moderation_reason) END
        RETURNING *, (xmax = 0) AS created, '{}'::text[] AS trend_slugs`,
@@ -454,6 +486,7 @@ export async function upsertIngestedVideo(input: {
         input.title !== undefined,
         storedCover,
         useCreator,
+        autoPublish,
       ],
     );
     // On creation only: a link a curator removed must not come back with the next collection.
@@ -704,12 +737,20 @@ export async function setTopicStatus(id: number, status: TopicStatus): Promise<C
 
 /**
  * Ids added in the last two weeks whatever their status, and the two backlogs. `pending` counts only
- * collected videos: public submissions must never be able to stop the collection.
+ * collected videos: public submissions must never be able to stop the collection. Collected videos
+ * pending for more than PENDING_EXPIRY_HOURS are rejected first.
  */
 export async function getIngestQueue(): Promise<{ known: string[]; pending: number; submitted: number }> {
   if (!isDatabaseConfigured()) return { known: [], pending: 0, submitted: 0 };
   await ensureSchema();
   const pool = getPool();
+  // Collected videos only: a public submission waits for a curator, however long.
+  await pool.query(
+    `UPDATE videos SET status = 'rejected',
+       moderation_reason = LEFT(CONCAT_WS(' ; ', moderation_reason, 'rejet auto : en attente depuis plus de ' || $1::int || ' h'), 300)
+     WHERE status = 'pending' AND submitted_by_hash IS NULL AND added_at < NOW() - make_interval(hours => $1::int)`,
+    [PENDING_EXPIRY_HOURS],
+  );
   const [known, pending] = await Promise.all([
     pool.query<{ id: string }>(
       // Pending ones too, however old; the rest is bounded, the collection only looks back 18 hours.

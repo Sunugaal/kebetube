@@ -51,7 +51,8 @@ const slots = freeSlots({ maxVideos: ${maxVideos}, maxPending: ${maxPending}, pe
 // Tendances en panne (clé absente, quota) : l'élément porte une erreur, la liste reste vide.
 const trending = parseYouTubeTrending($('${chart.name}').first().json, { now: new Date(), maxAgeDays: ${chart.maxAgeDays} });
 const candidates = selectCandidates({ videos, signals, trending, now: new Date(), known, maxVideos: slots, ...${JSON.stringify({ lookbackHours, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews, maxTrending: chart.maxPerRun, reservedTrending: chart.reservedPerRun })} });
-return candidates.map((c) => ({ json: toIngestPayload(c) }));
+const autoPublish = { now: new Date(), ...${JSON.stringify(sources.autoPublish)} };
+return candidates.map((c) => ({ json: toIngestPayload(c, autoPublish) }));
 `;
   const topicsCode =
     read('./core.mjs').replace(/^export /gm, '') +

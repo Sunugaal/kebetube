@@ -2,6 +2,7 @@
   "lookbackHours": 18,
   "maxVideos": 5,
   "maxPending": 15,
+  "autoPublish": { "maxAgeDays": 7, "maxTrendingRank": 20, "minConfirmations": 1 },
   "maxPerChannel": 2,
   "maxPerTopic": 2,
   "reservedDirect": 1,

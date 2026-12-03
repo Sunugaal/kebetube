@@ -106,14 +106,15 @@ export function parseRssFeed(xml) {
 
 /** YouTube categories (videoCategories, region SN) mapped to Kebetube categories. Anything else: culture. */
 const TRENDING_CATEGORY = { 10: 'musique', 17: 'sport', 23: 'humour' };
-/** Games streamed from France or abroad fill the SN chart without being Senegalese culture. */
+/** Games streamed from abroad fill the SN chart: gaming is kept only in French or from a Senegalese channel. */
 const GAMING = /gaming|gamer|efoot|\b(gta|minecraft|roblox|fortnite|free fire|pubg|fc 2\d|fifa 2\d|simulation)\b/;
+const SENEGALESE_CHANNEL = /senegal|\b221\b|dakar|galsen|wolof|\bsn\b/;
 const FOREIGN_AUDIO = /^(en|es|pt|hi|ar|de|it|ja|ko|zh|ru|tr|id)\b/;
 
 /**
  * "Tendances" chart of YouTube Senegal (videos.list, chart=mostPopular, regionCode=SN): 1 quota
  * unit per call. The chart mixes Senegalese clips and series with foreign games and cartoons, so:
- * no gaming (category 20 or words), no clip whose audio and metadata are both in a foreign
+ * no gaming (category 20 or words) unless it is in French or from a Senegalese channel, no clip whose audio and metadata are both in a foreign
  * language, nothing older than `maxAgeDays`. Returns videos ranked like the chart (trending: 1 = top).
  */
 export function parseYouTubeTrending(data, { now, maxAgeDays }) {
@@ -127,7 +128,9 @@ export function parseYouTubeTrending(data, { now, maxAgeDays }) {
     const publishedAt = isoDate(s.publishedAt);
     const foreign = FOREIGN_AUDIO.test(String(s.defaultAudioLanguage ?? '')) && !/^fr/.test(String(s.defaultLanguage ?? ''));
     if (!/^[\w-]{11}$/.test(id) || !title || !publishedAt || foreign) return;
-    if (Number(s.categoryId) === 20 || GAMING.test(normalizeText(`${title} ${channel}`))) return;
+    const gaming = Number(s.categoryId) === 20 || GAMING.test(normalizeText(`${title} ${channel}`));
+    const french = /^fr/.test(String(s.defaultAudioLanguage ?? '')) || /^fr/.test(String(s.defaultLanguage ?? ''));
+    if (gaming && !french && !SENEGALESE_CHANNEL.test(normalizeText(channel))) return;
     if (!isRecent(publishedAt, now, maxAgeDays * 24)) return;
     videos.push({
       id,
@@ -203,7 +206,7 @@ export function freeSlots({ maxVideos, maxPending, pending }) {
  * mode "direct" (series, music, sport channels): kept as is, corroboration only raises the rank.
  * mode "corrobore" (general news channels): kept only if a media, Google Trends or another channel
  * carries the same subject, if the video takes off on its own channel, or if it is in the YouTube SN chart. One subject cannot take every slot (maxPerTopic), `reservedDirect`
- * slots are kept for series, music or humour that the news never mentions, and `reservedTrending` for the YouTube SN chart. Everything is sent as a proposal: a human publishes.
+ * slots are kept for series, music or humour that the news never mentions, and `reservedTrending` for the YouTube SN chart. The strongest are published directly (isAutoPublishable), the rest waits for a curator.
  */
 export function selectCandidates({ videos, signals, now, lookbackHours, maxVideos, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews, known = /** @type {string[]} */ ([]), trending = /** @type {any[]} */ ([]), maxTrending = 2, reservedTrending = 0 }) {
   const boosted = velocity(videos, { minRatio, minViews });
@@ -306,10 +309,22 @@ export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 1
 }
 
 /**
- * Body for POST /api/ingest/video. `status` is left out on purpose: a new video is created as
- * "pending" and a video a curator already handled keeps its status.
+ * Published without a curator (decided 2026-12-03): confirmed by at least `minConfirmations` other
+ * sources, or in the top `maxTrendingRank` of the YouTube SN chart, and at most `maxAgeDays` old.
+ * Foreign-language clips never get here (parseYouTubeTrending). Anything else waits for a curator.
  */
-export function toIngestPayload(candidate) {
+export function isAutoPublishable(candidate, { now, maxAgeDays, maxTrendingRank, minConfirmations }) {
+  if (!isRecent(candidate.publishedAt, now, maxAgeDays * 24)) return false;
+  const charted = Boolean(candidate.trending) && candidate.trending <= maxTrendingRank;
+  return charted || candidate.confirmedBy.length >= minConfirmations;
+}
+
+/**
+ * Body for POST /api/ingest/video. `status` is left out on purpose: a new video is created as
+ * "pending" and a video a curator already handled keeps its status. `autoPublish` only asks: the
+ * server publishes within its daily cap, and only a new or still pending video.
+ */
+export function toIngestPayload(candidate, autoPublish = /** @type {any} */ (null)) {
   const parts = [`Collecte auto (${candidate.channel})`];
   if (candidate.boost) parts.push(`${candidate.boost} fois les vues habituelles de la chaîne`);
   if (candidate.trending) parts.push(`n° ${candidate.trending} des tendances YouTube Sénégal`);
@@ -317,5 +332,6 @@ export function toIngestPayload(candidate) {
     parts.push(`sujet « ${candidate.topic.join(' ')} » aussi chez ${candidate.confirmedBy.slice(0, 4).join(', ')}`);
   }
   const reason = parts.join(' ; ');
-  return { url: candidate.url, category: candidate.category, moderationReason: reason.slice(0, 300) };
+  const payload = { url: candidate.url, category: candidate.category, moderationReason: reason.slice(0, 300) };
+  return autoPublish && isAutoPublishable(candidate, autoPublish) ? { ...payload, autoPublish: true } : payload;
 }
