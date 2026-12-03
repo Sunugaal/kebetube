@@ -80,6 +80,22 @@ La collecte enregistre aussi les sujets portés par au moins deux sources dans l
 | `GET /api/ingest/topics?status=new&hours=24` | Sujets à traiter, les plus confirmés d'abord |
 | `PATCH /api/ingest/topics/<id>` | `{ "status": "new" \| "used" \| "ignored" }` |
 
+## Tendances automatiques (3 décembre 2026)
+
+Voir [le PRD](./prd-tendances-auto.md). En bref :
+- un sujet confirmé qui correspond à une tendance existante la ravive (`last_signal_at`) et passe en `used` ;
+- à chaque `POST /api/ingest/topics`, le statut de chaque tendance publiée est recalculé : montante (moins de 48 h), au pic, retombée (aucune source depuis 3 jours). La réponse donne `signalled` et `statusChanged` ;
+- l'accueil ne montre que les tendances actives depuis moins de 10 jours (3 au moins) ;
+- une vidéo publiée automatiquement est rattachée directement à la tendance qu'elle évoque.
+
+| Route (clé requise) | Rôle |
+| --- | --- |
+| `GET /api/ingest/trends` | Sujets candidats : `new`, 5 sources au moins, moins de 48 h, sans tendance existante |
+| `POST /api/ingest/trends` | `{ topicId, title, summary, context, hashtags, category, generatedBy }` : publie (201), ravive l'existante (200) ou refuse (400 format, 404, 409 déjà traité, 422 charte ou fait absent des sources, 429 plafond de 3 par jour) |
+| `GET /api/ingest/auto-published` | Contient aussi `trends`, les tendances créées sur la période |
+
+Le rédacteur est un script du serveur d'automatisation (hors de ce dépôt), lancé après chaque collecte.
+
 ## Sources
 
 - Les 25 chaînes retenues ont leur identifiant `UC…` (API YouTube, `channels.list`, 1 unité chacune). `npm run collecte:chaines` complète les suivantes ; la clé `YOUTUBE_API_KEY` sert à ce script et aux tendances YouTube SN ; l'app ne la lit jamais.
@@ -102,4 +118,4 @@ TikTok n'offre aucune voie automatique utilisable (Research API réservée aux u
 ## Pas encore fait
 
 - Le critère de sortie de la phase 3 demande que la collecte tourne en production plusieurs matins de suite.
-- Extraction par IA (plafond mensuel à fixer, voir le PRD).
+- Extraction par IA : faite pour les tendances (Ollama, gratuit) ; plafond mensuel à fixer si une API payante est ajoutée.

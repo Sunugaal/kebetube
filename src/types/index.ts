@@ -42,6 +42,8 @@ export interface Trend {
   category: Category;
   startedAt: string;
   updatedAt: string;
+  /** Last time a source spoke about it (collection, linked video); drives the status. */
+  lastSignalAt?: string;
 }
 
 export interface Creator {

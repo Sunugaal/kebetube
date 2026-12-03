@@ -11,9 +11,22 @@ import type { PoolClient } from 'pg';
 import { suggestTrend } from '@/lib/attach';
 import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
+import { keywords } from '../../scripts/collecte/core.mjs';
 import { resolveVideoFromLink } from '@/lib/oembed';
 import { isStorageConfigured, persistTikTokThumbnail } from '@/lib/storage';
 import type { TopicInput } from '@/lib/topics';
+import {
+  AUTO_TREND_DAILY_CAP,
+  CANDIDATE_HOURS,
+  TREND_MIN_SOURCES,
+  breaksCharter,
+  listedTrends,
+  matchTrendForTopic,
+  trendSlug,
+  trendStatusFor,
+  ungroundedFacts,
+  type TrendDraft,
+} from '@/lib/trend-auto';
 import type {
   Category,
   ConfirmedTopic,
@@ -66,6 +79,7 @@ interface TrendRow {
   category: Category;
   started_at: Date | string;
   updated_at: Date | string;
+  last_signal_at: Date | string | null;
 }
 
 interface VideoRow {
@@ -95,8 +109,11 @@ function mapTrend(row: TrendRow): Trend {
     category: row.category,
     startedAt: toIso(row.started_at),
     updatedAt: toIso(row.updated_at),
+    lastSignalAt: toIso(row.last_signal_at ?? row.updated_at),
   };
 }
+
+const TREND_COLUMNS = 'slug, title, summary, context, hashtags, status, category, started_at, updated_at, last_signal_at';
 
 function mapVideo(row: VideoRow): Video {
   return {
@@ -147,16 +164,19 @@ export async function getVideo(id: string): Promise<Video | undefined> {
   return rows[0] ? mapVideo(rows[0]) : undefined;
 }
 
-/** Live trends first (rising, then peaking), most recently updated first within a status. */
-export async function getTrends(): Promise<Trend[]> {
+/**
+ * Published trends, live first (rising, then peaking), most recently updated first within a status.
+ * By default only those a source spoke about in the last days (listedTrends); `all` keeps the old ones.
+ */
+export async function getTrends(options: { all?: boolean } = {}): Promise<Trend[]> {
   const list = isDatabaseConfigured()
     ? await (async () => {
         await ensureSchema();
         const { rows } = await getPool().query<TrendRow>(
-          `SELECT slug, title, summary, context, hashtags, status, category, started_at, updated_at
-           FROM trends WHERE published = TRUE`,
+          `SELECT ${TREND_COLUMNS} FROM trends WHERE published = TRUE`,
         );
-        return rows.map(mapTrend);
+        const all = rows.map(mapTrend);
+        return options.all ? all : listedTrends(all, Date.now());
       })()
     : [...staticTrends];
 
@@ -171,7 +191,7 @@ export async function getTrend(slug: string): Promise<Trend | undefined> {
   }
   await ensureSchema();
   const { rows } = await getPool().query<TrendRow>(
-    `SELECT slug, title, summary, context, hashtags, status, category, started_at, updated_at
+    `SELECT ${TREND_COLUMNS}
      FROM trends WHERE slug = $1 AND published = TRUE`,
     [slug],
   );
@@ -185,7 +205,7 @@ export async function getTrendsBySlugs(slugs: string[]): Promise<Trend[]> {
   }
   await ensureSchema();
   const { rows } = await getPool().query<TrendRow>(
-    `SELECT slug, title, summary, context, hashtags, status, category, started_at, updated_at
+    `SELECT ${TREND_COLUMNS}
      FROM trends WHERE slug = ANY($1::text[]) AND published = TRUE`,
     [slugs],
   );
@@ -235,7 +255,7 @@ export async function search(query: string): Promise<SearchResults> {
     return words.every((w) => h.includes(w));
   };
 
-  const [allTrends, allVideos] = await Promise.all([getTrends(), getVideos()]);
+  const [allTrends, allVideos] = await Promise.all([getTrends({ all: true }), getVideos()]);
   const matchedTrends = allTrends.filter((t) =>
     matches([t.title, t.summary, ...t.context, ...t.hashtags].join(' ')),
   );
@@ -472,9 +492,10 @@ export async function upsertIngestedVideo(input: {
   const autoPublish =
     Boolean(input.autoPublish) && !input.status && trustedSource && (await autoPublishedToday()) < AUTO_PUBLISH_DAILY_CAP;
   const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
-  // Only a suggestion for a curator to check: never on a video that goes public without one.
+  // A suggestion a curator checks on a pending video; linked straight away on an auto-published one
+  // (decided 3 Dec 2026, docs/prd-tendances-auto.md): two significant words in common, no tie.
   const suggested =
-    input.status || input.trendSlugs || autoPublish ? null : suggestTrend(input.title ?? resolved.title, await getTrends());
+    input.status || input.trendSlugs ? null : suggestTrend(input.title ?? resolved.title, await getTrends({ all: true }));
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -520,10 +541,12 @@ export async function upsertIngestedVideo(input: {
     // On creation only: a link a curator removed must not come back with the next collection.
     const slugs = [...validTrends.map((t) => t.slug), ...(suggested && rows[0].created ? [suggested] : [])];
     for (const slug of slugs) {
-      await client.query('INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
-        resolved.id,
-        slug,
-      ]);
+      const link = await client.query(
+        'INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [resolved.id, slug],
+      );
+      // A new video on the subject keeps the trend alive.
+      if (link.rowCount) await client.query('UPDATE trends SET last_signal_at = NOW() WHERE slug = $1', [slug]);
     }
     await client.query('COMMIT');
     return { ...mapVideo(rows[0]), trendSlugs: slugs };
@@ -693,12 +716,16 @@ const union = (a: string[], b: string[], max: number) => [...new Set([...a, ...b
  * Store the subjects found by one collection. A subject seen in the last days (same words, or a
  * title in common) is completed instead of duplicated, and keeps the curator's status.
  */
-export async function upsertConfirmedTopics(topics: TopicInput[]): Promise<{ created: number; updated: number }> {
+export async function upsertConfirmedTopics(
+  topics: TopicInput[],
+): Promise<{ created: number; updated: number; signalled: number; statusChanged: number }> {
   if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
   await ensureSchema();
+  const trends = await getTrends({ all: true });
   const client = await getPool().connect();
   let created = 0;
   let updated = 0;
+  let signalled = 0;
   try {
     await client.query('BEGIN');
     // Two collections at once must not create the same subject twice.
@@ -713,6 +740,12 @@ export async function upsertConfirmedTopics(topics: TopicInput[]): Promise<{ cre
         [JSON.stringify(words), topic.titles, TOPIC_MERGE_DAYS],
       );
       const known = rows[0] ? mapTopic(rows[0]) : null;
+      // A subject an existing trend already covers keeps it alive (status) and is not drafted again.
+      const trendSlug = matchTrendForTopic(topic, trends);
+      if (trendSlug) {
+        await client.query('UPDATE trends SET last_signal_at = NOW() WHERE slug = $1', [trendSlug]);
+        signalled += 1;
+      }
       if (known) {
         await client.query(
           `UPDATE confirmed_topics SET sources = $2::jsonb, titles = $3::jsonb, last_seen_at = NOW() WHERE id = $1`,
@@ -723,22 +756,181 @@ export async function upsertConfirmedTopics(topics: TopicInput[]): Promise<{ cre
           ],
         );
         updated += 1;
+        if (trendSlug && known.status === 'new') {
+          await client.query(`UPDATE confirmed_topics SET status = 'used' WHERE id = $1`, [known.id]);
+        }
       } else {
         await client.query(
-          `INSERT INTO confirmed_topics (title, words, sources, titles) VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb)`,
-          [topic.titles[0], JSON.stringify(words), JSON.stringify(topic.sources), JSON.stringify(topic.titles)],
+          `INSERT INTO confirmed_topics (title, words, sources, titles, status) VALUES ($1, $2::jsonb, $3::jsonb, $4::jsonb, $5)`,
+          [topic.titles[0], JSON.stringify(words), JSON.stringify(topic.sources), JSON.stringify(topic.titles), trendSlug ? 'used' : 'new'],
         );
         created += 1;
       }
     }
     await client.query('COMMIT');
-    return { created, updated };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
   } finally {
     client.release();
   }
+  // Each collection (twice a day) moves the statuses along.
+  const statusChanged = await refreshTrendStatuses();
+  return { created, updated, signalled, statusChanged };
+}
+
+/** Rewrite the status of every published trend from its dates (trendStatusFor). Returns the changes. */
+export async function refreshTrendStatuses(now = Date.now()): Promise<number> {
+  if (!isDatabaseConfigured()) return 0;
+  await ensureSchema();
+  const pool = getPool();
+  const { rows } = await pool.query<{ slug: string; status: TrendStatus; started_at: Date; signal: Date }>(
+    `SELECT slug, status, started_at, COALESCE(last_signal_at, updated_at) AS signal FROM trends WHERE published`,
+  );
+  let changed = 0;
+  for (const row of rows) {
+    const status = trendStatusFor(toIso(row.started_at), toIso(row.signal), now);
+    if (status !== row.status) {
+      await pool.query('UPDATE trends SET status = $2 WHERE slug = $1', [row.slug, status]);
+      changed += 1;
+    }
+  }
+  return changed;
+}
+
+/** Subjects confirmed by enough sources, recent, still new: the ones a model may turn into a trend. */
+export async function getTrendCandidates(): Promise<ConfirmedTopic[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const { rows } = await getPool().query<TopicRow>(
+    `SELECT * FROM confirmed_topics
+     WHERE status = 'new' AND jsonb_array_length(sources) >= $1 AND last_seen_at > NOW() - make_interval(hours => $2)
+     ORDER BY jsonb_array_length(sources) DESC, last_seen_at DESC LIMIT 5`,
+    [TREND_MIN_SOURCES, CANDIDATE_HOURS],
+  );
+  const trends = await getTrends({ all: true });
+  return rows.map(mapTopic).filter((t) => !matchTrendForTopic(t, trends));
+}
+
+export class TrendDraftError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Publish a trend written by a model from a confirmed subject. Refused (TrendDraftError) when the
+ * subject is gone or already handled, the daily cap is reached, the charter keeps it out, or the draft
+ * names a person, place or figure no source title contains. A subject an existing trend covers only
+ * refreshes that trend. Recent published videos matching the new trend are linked to it.
+ */
+export async function createAutoTrend(
+  draft: TrendDraft,
+): Promise<{ slug: string; created: boolean; linked: number }> {
+  if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
+  await ensureSchema();
+  const pool = getPool();
+  const trends = await getTrends({ all: true });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('auto_trends'))");
+    const { rows: topicRows } = await client.query<TopicRow>('SELECT * FROM confirmed_topics WHERE id = $1 FOR UPDATE', [
+      draft.topicId,
+    ]);
+    const topic = topicRows[0] ? mapTopic(topicRows[0]) : null;
+    if (!topic) throw new TrendDraftError('Sujet introuvable.', 404);
+    if (topic.status !== 'new') throw new TrendDraftError(`Sujet déjà traité (${topic.status}).`, 409);
+    if (breaksCharter(draft, topic.titles)) {
+      await client.query(`UPDATE confirmed_topics SET status = 'ignored' WHERE id = $1`, [topic.id]);
+      await client.query('COMMIT');
+      throw new TrendDraftError('Sujet hors charte : ignoré.', 422);
+    }
+    const unknown = ungroundedFacts(draft, topic.titles);
+    if (unknown.length > 0) throw new TrendDraftError(`Absent des sources : ${unknown.join(', ')}`, 422);
+
+    // The subject's words can be off (two titles sharing "mondial u17"): the draft's title counts too.
+    const existing =
+      matchTrendForTopic(topic, trends) ??
+      matchTrendForTopic({ words: keywords(`${draft.title} ${draft.hashtags.join(' ')}`), titles: [draft.title] }, trends);
+    if (existing) {
+      await client.query('UPDATE trends SET last_signal_at = NOW() WHERE slug = $1', [existing]);
+      await client.query(`UPDATE confirmed_topics SET status = 'used' WHERE id = $1`, [topic.id]);
+      await client.query('COMMIT');
+      return { slug: existing, created: false, linked: 0 };
+    }
+    const { rows: countRows } = await client.query<{ n: string }>(
+      `SELECT COUNT(*) AS n FROM trends WHERE auto_generated_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+    );
+    if (Number(countRows[0]?.n ?? 0) >= AUTO_TREND_DAILY_CAP) {
+      throw new TrendDraftError(`Plafond de ${AUTO_TREND_DAILY_CAP} tendances automatiques par jour atteint.`, 429);
+    }
+    const base = trendSlug(draft.title) || `tendance-${topic.id}`;
+    const { rows: taken } = await client.query<{ slug: string }>(
+      `SELECT slug FROM trends WHERE slug = $1 OR slug LIKE $1 || '-%'`,
+      [base],
+    );
+    const used = new Set(taken.map((r) => r.slug));
+    let slug = base;
+    for (let i = 2; used.has(slug); i += 1) slug = `${base}-${i}`;
+    await client.query(
+      `INSERT INTO trends (slug, title, summary, context, hashtags, status, category, started_at, updated_at, published,
+                           last_signal_at, auto_generated_at, topic_id, generated_by)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, 'montante', $6, NOW(), NOW(), TRUE, NOW(), NOW(), $7, $8)`,
+      [slug, draft.title, draft.summary, JSON.stringify(draft.context), JSON.stringify(draft.hashtags), draft.category, topic.id, draft.generatedBy],
+    );
+    await client.query(`UPDATE confirmed_topics SET status = 'used' WHERE id = $1`, [topic.id]);
+    // Published videos of the last 3 days that clearly belong to it (same rule as the suggestion).
+    const { rows: recent } = await client.query<{ id: string; title: string }>(
+      `SELECT id, title FROM videos WHERE status = 'published' AND added_at > NOW() - interval '3 days'`,
+    );
+    const created: Trend = {
+      slug,
+      title: draft.title,
+      summary: draft.summary,
+      context: draft.context,
+      hashtags: draft.hashtags,
+      status: 'montante',
+      category: draft.category,
+      startedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    let linked = 0;
+    for (const v of recent) {
+      if (suggestTrend(v.title, [created]) !== slug) continue;
+      const res = await client.query('INSERT INTO video_trends (video_id, trend_slug) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+        v.id,
+        slug,
+      ]);
+      linked += res.rowCount ?? 0;
+    }
+    await client.query('COMMIT');
+    return { slug, created: true, linked };
+  } catch (err) {
+    if (!(err instanceof TrendDraftError && err.status === 422 && err.message.startsWith('Sujet hors charte'))) {
+      await client.query('ROLLBACK').catch(() => undefined);
+    }
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+/** Trends written by a model in the last `hours`, for the daily digest (unpublished ones included). */
+export async function getAutoTrends(
+  hours: number,
+): Promise<{ slug: string; title: string; summary: string; published: boolean; generatedBy: string | null }[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const { rows } = await getPool().query<{ slug: string; title: string; summary: string; published: boolean; generated_by: string | null }>(
+    `SELECT slug, title, summary, published, generated_by FROM trends
+     WHERE auto_generated_at > NOW() - make_interval(hours => $1) ORDER BY auto_generated_at DESC`,
+    [hours],
+  );
+  return rows.map((r) => ({ slug: r.slug, title: r.title, summary: r.summary, published: r.published, generatedBy: r.generated_by }));
 }
 
 export async function getConfirmedTopics(status: TopicStatus, hours: number): Promise<ConfirmedTopic[]> {
