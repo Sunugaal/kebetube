@@ -76,6 +76,8 @@ return candidates.map((c) => ({ json: toIngestPayload(c, autoPublish) }));
     read('./core.mjs').replace(/^export /gm, '') +
     readFeeds +
     `
+// Pluggable inputs (X…): counted in the subjects only, under the social rule of core.mjs.
+signals.push(...externalSignals($('Signaux externes').first().json));
 return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lookbackHours: ${lookbackHours} }) } }];
 `;
 
@@ -144,6 +146,21 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
         },
         { onError: 'continueRegularOutput', position: [205, 400] },
       ),
+      // Posts sent by pluggable inputs (docs/prd-collecte-x.md); down: the collection goes on without them.
+      node(
+        'signaux',
+        'Signaux externes',
+        'httpRequest',
+        4.2,
+        212,
+        {
+          url: 'https://VOTRE-INSTANCE/api/ingest/signals?hours=48',
+          authentication: 'genericCredentialType',
+          genericAuthType: 'httpHeaderAuth',
+          options: { timeout: 30000 },
+        },
+        { onError: 'continueRegularOutput', position: [212, 400] },
+      ),
       node('sources', 'Sources', 'code', 2, 220, { jsCode: sourcesCode }),
       node(
         'flux',
@@ -207,7 +224,8 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
       'File d’attente': { main: [[{ node: chart.name, type: 'main', index: 0 }]] },
       [chart.name]: { main: [[{ node: 'Chaînes du jour', type: 'main', index: 0 }]] },
       'Chaînes du jour': { main: [[{ node: 'Enregistrer les chaînes', type: 'main', index: 0 }]] },
-      'Enregistrer les chaînes': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
+      'Enregistrer les chaînes': { main: [[{ node: 'Signaux externes', type: 'main', index: 0 }]] },
+      'Signaux externes': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
       Sources: { main: [[{ node: 'Lire les flux', type: 'main', index: 0 }]] },
       'Lire les flux': {
         main: [

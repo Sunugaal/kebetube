@@ -86,8 +86,8 @@ Les tweets passent par la même charte que les autres sources. Le propriétaire 
 
 ## Étapes
 
-1. **Essai** : un passage manuel par acteur candidat sur le plan gratuit (50 tweets). Mesurer le coût réel, la qualité (comptes sénégalais trouvés, tweets en français et en wolof) et les limites du plan gratuit.
-2. **App** : entrée `signals`, intégration dans `confirmedTopics` (règle des 3 comptes, une source), tests. Une PR.
+1. **Essai** (fait le 3 décembre 2026, voir plus bas) : un passage manuel par acteur candidat sur le plan gratuit (50 tweets). Mesurer le coût réel, la qualité (comptes sénégalais trouvés, tweets en français et en wolof) et les limites du plan gratuit.
+2. **App** (fait le 3 décembre 2026) : entrée `signals`, intégration dans `confirmedTopics` (règle des 3 comptes avec 20 réactions chacun, une seule source), nœud « Signaux externes » de la collecte (en panne : la collecte continue sans), tests.
 3. **Collecte** : la collecte n8n lit les signaux ; nouveau workflow `kebetube-collecte-x` ; garde-fou budget dans les deux workflows Apify ; export des workflows dans `integrations/n8n/`.
 4. **Mesure** après une semaine (KEBE-43) : sujets confirmés grâce à X, tendances nées plus tôt, coût réel.
 

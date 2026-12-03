@@ -4,6 +4,7 @@ import { parseTopics } from '../../src/lib/topics';
 import { OUTPUT, buildWorkflow, serialize } from './build-n8n.mjs';
 import {
   confirmedTopics,
+  externalSignals,
   freeSlots,
   isExcluded,
   isSensitive,
@@ -149,6 +150,31 @@ it('confirmedTopics regroupe les sujets portés par deux sources', () => {
   expect(topics[0].sources).toEqual(['Chaîne A', 'Média']);
 });
 
+describe('signaux des réseaux (X)', () => {
+  const tweet = (author: string, title = 'CAF Awards : Pape Gueye dans le onze type') => ({ title, source: 'x', author, publishedAt: at(2) });
+  const media = { title: 'CAF Awards : Pape Gueye dans le onze de l’année', source: 'Média', publishedAt: at(2) };
+  it('X ne compte qu’à partir de 3 comptes, et pour une seule source', () => {
+    const two = confirmedTopics({ videos: [], signals: [media, tweet('a'), tweet('b')], now, lookbackHours: 18 });
+    expect(two).toEqual([]);
+    const four = confirmedTopics({ videos: [], signals: [media, tweet('a'), tweet('b'), tweet('c'), tweet('d')], now, lookbackHours: 18 });
+    expect(four[0].sources).toEqual(['Média', 'x']);
+  });
+  it('X seul ne confirme jamais un sujet', () => {
+    const signals = ['a', 'b', 'c', 'd', 'e'].map((a) => tweet(a));
+    expect(confirmedTopics({ videos: [], signals, now, lookbackHours: 18 })).toEqual([]);
+  });
+  it('lit la réponse de l’app, sans les posts peu repris ; une erreur ne donne rien', () => {
+    const response = {
+      signals: [
+        { source: 'x', author: 'a', title: 'CAF Awards', publishedAt: at(1), engagement: 50 },
+        { source: 'x', author: 'b', title: 'CAF Awards', publishedAt: at(1), engagement: 3 },
+      ],
+    };
+    expect(externalSignals(response)).toEqual([{ source: 'x', author: 'a', title: 'CAF Awards', publishedAt: at(1) }]);
+    expect(externalSignals({ error: 'timeout' })).toEqual([]);
+  });
+});
+
 describe('publication automatique', () => {
   const rules = { now, maxAgeDays: 7, maxTrendingRank: 20, minConfirmations: 1 };
   it('demande la publication d’une vidéo confirmée par une autre source', () => {
@@ -220,8 +246,14 @@ describe('workflow n8n', () => {
     expect(() => run(nodeData(0), { all: () => [] })).toThrow('panne');
 
     const topicsRun = new Function('$', '$input', code('Sujets confirmés'));
-    const [sent] = topicsRun(() => ({ all: () => feeds }), { all: () => responses }) as { json: unknown }[];
+    const external = (signals: unknown) => (name: string) =>
+      name === 'Sources' ? { all: () => feeds } : { first: () => ({ json: signals }) };
+    const [sent] = topicsRun(external({ error: 'HTTP 500' }), { all: () => responses }) as { json: unknown }[];
     expect(parseTopics(sent.json)?.length).toBeGreaterThan(0);
+    // Three X accounts add one source to the subject.
+    const tweets = ['a', 'b', 'c'].map((author, i) => ({ source: 'x', author, title: 'Ada Fass bat Balla Gaye encore', publishedAt: new Date().toISOString(), engagement: 50, url: `https://x.com/${author}/status/${i}` }));
+    const [withX] = topicsRun(external({ signals: tweets }), { all: () => responses }) as { json: { topics: { sources: string[] }[] } }[];
+    expect(withX.json.topics[0].sources).toContain('x');
   });
 });
 
