@@ -384,6 +384,26 @@ async function autoPublishedToday(): Promise<number> {
   return Number(rows[0]?.count ?? 0);
 }
 
+/**
+ * A curator already published a video of this TikTok creator by hand (an auto-published one does
+ * not count): the collection may then publish the creator's next videos without waiting.
+ */
+export function tiktokHandleFromUrl(url: string): string | null {
+  const handle = url.match(/^https:\/\/www\.tiktok\.com\/@([^/?#]+)\/video\//)?.[1]?.toLowerCase();
+  return handle && /^[a-z0-9._]{1,30}$/.test(handle) ? handle : null;
+}
+
+async function isValidatedTikTokCreator(handle: string): Promise<boolean> {
+  const { rows } = await getPool().query(
+    `SELECT 1 FROM videos
+      WHERE platform = 'tiktok' AND status = 'published' AND auto_published_at IS NULL
+        AND lower(creator_url) = $1
+      LIMIT 1`,
+    [`https://www.tiktok.com/@${handle}`],
+  );
+  return rows.length > 0;
+}
+
 /** Published by the collection in the last `hours`, newest first: the curators' daily digest. */
 export async function getAutoPublishedVideos(hours: number): Promise<Video[]> {
   if (!isDatabaseConfigured()) return [];
@@ -413,7 +433,10 @@ export async function upsertIngestedVideo(input: {
   thumbnailUrl?: string;
   /** Creator display name read by a collector; used only when the platform gave none. */
   creatorName?: string;
-  /** Asked by the collection for a strong YouTube video: published within the daily cap, else pending. */
+  /**
+   * Asked by the collection: published within the daily cap if the video is YouTube, or TikTok from
+   * a creator a curator already validated; else pending.
+   */
   autoPublish?: boolean;
 }): Promise<Video> {
   if (!isDatabaseConfigured()) {
@@ -440,9 +463,14 @@ export async function upsertIngestedVideo(input: {
   const creatorName = useCreator ? (input.creatorName as string) : resolved.creatorName;
 
   const pool = getPool();
-  // Never for TikTok (the link proves nothing about who made the video) nor over the daily cap.
+  // TikTok only for a creator already validated by hand. TikTok's oEmbed no longer names the author
+  // (iframe only, checked 3 Dec 2026), so the handle comes from the link: acceptable here only because
+  // this route needs the API key and the collector copies the link Apify read from TikTok.
+  const tiktokHandle = resolved.platform === 'tiktok' ? tiktokHandleFromUrl(resolved.url) : null;
+  const trustedSource =
+    resolved.platform === 'youtube' || (tiktokHandle !== null && (await isValidatedTikTokCreator(tiktokHandle)));
   const autoPublish =
-    Boolean(input.autoPublish) && !input.status && resolved.platform === 'youtube' && (await autoPublishedToday()) < AUTO_PUBLISH_DAILY_CAP;
+    Boolean(input.autoPublish) && !input.status && trustedSource && (await autoPublishedToday()) < AUTO_PUBLISH_DAILY_CAP;
   const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
   // Only a suggestion for a curator to check: never on a video that goes public without one.
   const suggested =

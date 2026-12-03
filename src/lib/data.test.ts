@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getRelatedVideos, getTrends, getVideo, search } from './data';
+import { getRelatedVideos, getTrends, getVideo, search, tiktokHandleFromUrl } from './data';
 
 describe('search', () => {
   it('trouve sans accents et via les hashtags', async () => {
@@ -31,5 +31,18 @@ describe('ordre et liens', () => {
     const related = await getRelatedVideos(video);
     expect(related.map((v) => v.id)).not.toContain('yt-DkJrxGjpIxM');
     expect(related[0].trendSlugs).toContain('jeux-de-dames');
+  });
+});
+
+describe('tiktokHandleFromUrl', () => {
+  it('lit le pseudo d’un lien vidéo TikTok canonique', () => {
+    expect(tiktokHandleFromUrl('https://www.tiktok.com/@GaindeYi/video/7714401442181713191')).toBe('gaindeyi');
+    expect(tiktokHandleFromUrl('https://www.tiktok.com/@azoura.king.officiel/video/7708182289636789556')).toBe('azoura.king.officiel');
+  });
+
+  it('refuse tout autre lien', () => {
+    expect(tiktokHandleFromUrl('https://vm.tiktok.com/ZMabc123/')).toBeNull();
+    expect(tiktokHandleFromUrl('https://evil.example/@gaindeyi/video/1')).toBeNull();
+    expect(tiktokHandleFromUrl('https://www.tiktok.com/@a%20b/video/1')).toBeNull();
   });
 });
