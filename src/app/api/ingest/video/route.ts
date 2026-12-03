@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
   const note = typeof body.note === 'string' ? body.note.trim() : undefined;
   const moderationScore = typeof body.moderationScore === 'number' ? body.moderationScore : undefined;
   const moderationReason = typeof body.moderationReason === 'string' ? body.moderationReason.trim() : undefined;
+  // Only a request: the server publishes a new or pending YouTube video within its daily cap.
+  const autoPublish = body.autoPublish === true;
 
   const title = cleanTitle(body.title);
   if (body.title !== undefined && !title) {
@@ -59,6 +61,7 @@ export async function POST(req: NextRequest) {
       moderationReason,
       thumbnailUrl,
       creatorName,
+      autoPublish,
     });
     revalidatePath('/app');
     revalidatePath('/app/tendances');

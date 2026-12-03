@@ -102,6 +102,9 @@ CREATE TABLE IF NOT EXISTS confirmed_topics (
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Set when the collection published a video without a curator (daily cap, daily digest).
+ALTER TABLE videos ADD COLUMN IF NOT EXISTS auto_published_at TIMESTAMPTZ;
+
 CREATE INDEX IF NOT EXISTS idx_videos_status_added ON videos (status, added_at DESC);
 CREATE INDEX IF NOT EXISTS idx_video_trends_slug ON video_trends (trend_slug);
 CREATE INDEX IF NOT EXISTS idx_reactions_target ON reactions (target_type, target_id);

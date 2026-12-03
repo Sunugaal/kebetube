@@ -91,10 +91,14 @@ Vous deux ne traitez que ce que la machine et la communauté ne savent pas tranc
 
 | Qui | Fait | Ne fait pas |
 | --- | --- | --- |
-| Vous deux | Créer et valider les tendances (titre, contexte) ; veille TikTok et X ; trancher les cas douteux et signalés | Relire chaque vidéo |
+| Vous deux | Créer et valider les tendances (titre, contexte) ; veille TikTok et X ; trancher les cas douteux et signalés ; masquer une vidéo publiée automatiquement si besoin | Relire chaque vidéo |
 | IA (lancée par n8n) | Rattacher chaque vidéo à une tendance, proposer catégorie et hashtags ; brouillon de contexte ; score de risque de modération | Publier une tendance seule |
 | Communauté | Envoyer des liens, voter « c'est tendance », signaler ; avec un compte : proposer une correction de contexte | Modifier directement le contenu |
-| Automatique | Vérifier que le lien est valide, public, intégrable et pas en double | — |
+| Automatique | Vérifier que le lien est valide, public, intégrable et pas en double ; publier les vidéos YouTube collectées les plus sûres (voir ci-dessous) | Publier un TikTok ou une proposition du public |
+
+**Publication automatique (décidée le 3 décembre 2026).** Le propriétaire était devenu le goulot : 15 vidéos en attente bloquaient les deux collectes. La collecte YouTube publie donc directement une vidéo confirmée par au moins une autre source ou classée dans le top 20 des tendances YouTube Sénégal, de moins de 7 jours et pas en langue étrangère. Le serveur applique les garde-fous : 6 publications automatiques par jour au plus, jamais une vidéo qu'un curateur a rejetée ou masquée, jamais TikTok (le lien ne prouve rien sur l'auteur). Le reste attend un curateur, et une vidéo collectée en attente depuis plus de 72 h est rejetée pour que la file ne reste jamais pleine. Les curateurs lisent chaque jour la liste de ce qui est parti seul et masquent au besoin. Le gaming reste filtré, sauf en français ou venant d'une chaîne sénégalaise.
+
+**Chaînes suivies qui se renouvellent seules (à faire, décidé le 3 décembre 2026).** La liste fixe de chaînes YouTube servait à démarrer. Les chaînes influentes changent d'une semaine à l'autre et personne ne la mettra à jour à la main. Cible : un petit noyau fixe de canaux officiels ou leaders (télévisions, médias, artistes majeurs), plus des chaînes ajoutées automatiquement quand elles apparaissent dans les tendances YouTube Sénégal, et retirées quand elles n'y reviennent plus pendant 30 jours. Les chaînes découvertes ont les mêmes règles de confirmation que les autres.
 
 **Parcours d'un lien envoyé**
 

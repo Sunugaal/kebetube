@@ -14,6 +14,7 @@ import {
   sharedKeywords,
   toIngestPayload,
   velocity,
+  isAutoPublishable,
 } from './core.mjs';
 
 const now = new Date('2026-12-01T10:00:00Z');
@@ -133,6 +134,27 @@ it('confirmedTopics regroupe les sujets portés par deux sources', () => {
   expect(topics[0].sources).toEqual(['Chaîne A', 'Média']);
 });
 
+describe('publication automatique', () => {
+  const rules = { now, maxAgeDays: 7, maxTrendingRank: 20, minConfirmations: 1 };
+  it('demande la publication d’une vidéo confirmée par une autre source', () => {
+    const [candidate] = select([video()], [signal('Ada Fass bat Balla Gaye 2')]);
+    expect(isAutoPublishable(candidate, rules)).toBe(true);
+    expect(toIngestPayload(candidate, rules)).toMatchObject({ autoPublish: true });
+  });
+  it('laisse en attente une vidéo sans confirmation', () => {
+    const [candidate] = select([video({ mode: 'direct', title: 'Nouveau sketch exclusif' })]);
+    expect(isAutoPublishable(candidate, rules)).toBe(false);
+    expect(toIngestPayload(candidate, rules)).not.toHaveProperty('autoPublish');
+  });
+  it('publie le haut des tendances, pas le bas, et jamais au-delà de 7 jours', () => {
+    const base = { confirmedBy: [], publishedAt: at(48) };
+    expect(isAutoPublishable({ ...base, trending: 3 }, rules)).toBe(true);
+    expect(isAutoPublishable({ ...base, trending: 35 }, rules)).toBe(false);
+    expect(isAutoPublishable({ ...base, trending: 1, publishedAt: at(24 * 8) }, rules)).toBe(false);
+    expect(isAutoPublishable({ confirmedBy: ['Média'], publishedAt: at(24 * 8) }, rules)).toBe(false);
+  });
+});
+
 it('toIngestPayload ne fixe jamais de statut', () => {
   const [candidate] = select([video()], [signal('Ada Fass bat Balla Gaye 2')]);
   const payload = toIngestPayload(candidate);
@@ -177,14 +199,27 @@ const chartItem = (id: string, over: Record<string, unknown> = {}, views = 1000)
   statistics: { viewCount: String(views) },
 });
 
+const noLanguage = { defaultAudioLanguage: undefined, defaultLanguage: undefined };
+
 describe('tendances YouTube Sénégal', () => {
+  it('garde le gaming en français ou d’une chaîne sénégalaise', () => {
+    const data = {
+      items: [
+        chartItem('aaaaaaaaaaa', { title: 'GTA 6 FR #2', categoryId: '20', channelTitle: 'Un streamer' }),
+        chartItem('bbbbbbbbbbb', { title: 'Tournoi eFootball', categoryId: '20', channelTitle: 'Galsen Gaming', ...noLanguage }),
+        chartItem('ccccccccccc', { title: 'Free Fire rush', categoryId: '20', channelTitle: 'Pro Gamer', ...noLanguage }),
+      ],
+    };
+    expect(parseYouTubeTrending(data, { now, maxAgeDays: 14 }).map((v) => v.id)).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
+  });
+
   it('garde le rang, la catégorie et écarte jeux, langue étrangère et vieilles vidéos', () => {
     const data = {
       items: [
         chartItem('aaaaaaaaaaa'),
-        chartItem('bbbbbbbbbbb', { title: 'GTA 6 FR #2', categoryId: '24' }),
-        chartItem('ccccccccccc', { categoryId: '20', title: 'Ma partie' }),
-        chartItem('ddddddddddd', { channelTitle: 'ALTOGAMING', categoryId: '22', title: 'Nouveautés' }),
+        chartItem('bbbbbbbbbbb', { title: 'GTA 6 #2', categoryId: '24', ...noLanguage }),
+        chartItem('ccccccccccc', { categoryId: '20', title: 'Ma partie', ...noLanguage }),
+        chartItem('ddddddddddd', { channelTitle: 'ALTOGAMING', categoryId: '22', title: 'Nouveautés', ...noLanguage }),
         chartItem('eeeeeeeeeee', { defaultAudioLanguage: 'hi', defaultLanguage: 'en', title: 'Cartoon' }),
         chartItem('fffffffffff', { defaultAudioLanguage: 'ja', defaultLanguage: 'fr', categoryId: '1', title: 'Série - bande annonce' }),
         chartItem('ggggggggggg', { publishedAt: at(24 * 20) }),

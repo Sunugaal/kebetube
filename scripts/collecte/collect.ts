@@ -45,6 +45,7 @@ interface Sources {
   channels: Channel[];
   media: Feed[];
   googleTrends: Feed;
+  autoPublish: { maxAgeDays: number; maxTrendingRank: number; minConfirmations: number };
   youtubeTrending: { name: string; regionCode: string; maxResults: number; maxAgeDays: number; maxPerRun: number; reservedPerRun: number };
 }
 
@@ -132,13 +133,17 @@ const candidates = selectCandidates({
   now,
 });
 const topics = confirmedTopics({ videos, signals, now, lookbackHours: sources.lookbackHours });
+const autoPublish = { now, ...sources.autoPublish };
 
 console.log(`${channels.length} chaînes, ${videos.length} vidéos lues, ${signals.length} signaux, ${trending.length} vidéos en tendance retenues`);
 if (values.push) console.log(`${queue.pending} en attente de curation (arrêt à ${sources.maxPending})`);
 console.log(`\nSujets confirmés par au moins deux sources :`);
 for (const t of topics) console.log(`- ${t.words.join(' ')} (${t.sources.join(', ')}) : ${t.titles[0]}`);
 console.log(`\nVidéos proposées (${candidates.length}) :`);
-for (const c of candidates) console.log(`- [${c.category}] ${c.title} — ${c.url} — ${toIngestPayload(c).moderationReason}`);
+for (const c of candidates) {
+  const payload = toIngestPayload(c, autoPublish);
+  console.log(`- ${'autoPublish' in payload ? '[publication auto] ' : ''}[${c.category}] ${c.title} — ${c.url} — ${payload.moderationReason}`);
+}
 
 if (values.push) {
   let failed = 0;
@@ -161,7 +166,7 @@ if (values.push) {
       const res = await fetch(`${base}/api/ingest/video`, {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify(toIngestPayload(c)),
+        body: JSON.stringify(toIngestPayload(c, autoPublish)),
         signal: AbortSignal.timeout(30_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
