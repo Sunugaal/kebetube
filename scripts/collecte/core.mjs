@@ -335,14 +335,35 @@ export function selectCandidates({ videos, signals, now, lookbackHours, maxVideo
   return kept;
 }
 
+/** A social source (X…) counts for a subject only when this many different accounts carry it. */
+export const SOCIAL_MIN_AUTHORS = 3;
+/** Likes, reposts or replies a post needs to count at all. */
+export const SOCIAL_MIN_ENGAGEMENT = 20;
+
+/**
+ * Signals of pluggable inputs (GET /api/ingest/signals) as collection signals. An answer in error
+ * (node failed, app down) gives none: the collection goes on without them.
+ */
+export function externalSignals(response) {
+  const list = response && Array.isArray(response.signals) ? response.signals : [];
+  return list
+    .filter((s) => s && typeof s.title === 'string' && typeof s.source === 'string' && typeof s.author === 'string')
+    .filter((s) => Number(s.engagement) >= SOCIAL_MIN_ENGAGEMENT)
+    .map((s) => ({ title: s.title, source: s.source, author: s.author, publishedAt: s.publishedAt }));
+}
+
 /**
  * Subjects carried by at least two different sources, for the curators' morning review. Forbidden
- * titles are dropped; sensitive ones are kept (the app sends their trend to a curator).
+ * titles are dropped; sensitive ones are kept (the app sends their trend to a curator). A social
+ * signal (with an `author`) counts once per source, and only when SOCIAL_MIN_AUTHORS accounts carry
+ * the subject: a pushed hashtag cannot confirm a subject alone (docs/prd-collecte-x.md).
  */
 export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 10 }) {
   const items = [
     ...videos.filter((v) => isRecent(v.publishedAt, now, lookbackHours)).map((v) => ({ title: v.title, source: v.channel })),
-    ...signals.filter((s) => isRecent(s.publishedAt, now, 48)).map((s) => ({ title: s.title, source: s.source })),
+    ...signals
+      .filter((s) => isRecent(s.publishedAt, now, 48))
+      .map((s) => ({ title: s.title, source: s.source, author: s.author })),
   ].filter((i) => !isExcluded(i.title));
 
   const pairs = new Map();
@@ -351,11 +372,25 @@ export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 1
     for (let i = 0; i < words.length; i++) {
       for (let j = i + 1; j < words.length; j++) {
         const key = `${words[i]} ${words[j]}`;
-        const entry = pairs.get(key) ?? { words: [words[i], words[j]], sources: new Set(), titles: [] };
-        entry.sources.add(item.source);
-        entry.titles.push(item.title);
+        const entry = pairs.get(key) ?? { words: [words[i], words[j]], sources: new Set(), titles: [], social: new Map() };
+        if (item.author) {
+          const posts = entry.social.get(item.source) ?? { authors: new Set(), titles: [] };
+          posts.authors.add(item.author);
+          posts.titles.push(item.title);
+          entry.social.set(item.source, posts);
+        } else {
+          entry.sources.add(item.source);
+          entry.titles.push(item.title);
+        }
         pairs.set(key, entry);
       }
+    }
+  }
+  for (const entry of pairs.values()) {
+    for (const [source, posts] of entry.social) {
+      if (posts.authors.size < SOCIAL_MIN_AUTHORS) continue;
+      entry.sources.add(source);
+      entry.titles.push(...posts.titles);
     }
   }
 
@@ -366,7 +401,7 @@ export function confirmedTopics({ videos, signals, now, lookbackHours, limit = 1
   for (const p of ranked) {
     // A pair sharing a title with a stronger subject is the same subject worded differently.
     if (topics.some((t) => t.titles.some((title) => p.titles.includes(title)))) continue;
-    topics.push({ words: p.words, sources: [...p.sources], titles: [...new Set(p.titles)] });
+    topics.push({ words: p.words, sources: [...p.sources], titles: [...new Set(p.titles)].slice(0, 30) });
     if (topics.length >= limit) break;
   }
   return topics;

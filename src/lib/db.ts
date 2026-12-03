@@ -102,6 +102,19 @@ CREATE TABLE IF NOT EXISTS confirmed_topics (
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Signals from pluggable inputs (X first, docs/prd-collecte-x.md): read by the collection, kept 7 days.
+CREATE TABLE IF NOT EXISTS signals (
+  id SERIAL PRIMARY KEY,
+  source TEXT NOT NULL,
+  author TEXT NOT NULL,
+  title TEXT NOT NULL,
+  url TEXT NOT NULL UNIQUE,
+  published_at TIMESTAMPTZ NOT NULL,
+  engagement INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS signals_published_at_idx ON signals (published_at);
+
 -- Channels seen in the YouTube SN chart: followed by the collection while they keep charting.
 CREATE TABLE IF NOT EXISTS discovered_channels (
   channel_id TEXT PRIMARY KEY,

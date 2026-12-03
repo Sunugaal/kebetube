@@ -15,6 +15,7 @@ import { charterLevel, keywords } from '../../scripts/collecte/core.mjs';
 import { resolveVideoFromLink } from '@/lib/oembed';
 import { isStorageConfigured, persistTikTokThumbnail } from '@/lib/storage';
 import type { TopicInput } from '@/lib/topics';
+import { SIGNAL_MAX_AGE_HOURS, SIGNAL_RETENTION_DAYS, type SignalInput } from '@/lib/signals';
 import {
   AUTO_TREND_DAILY_CAP,
   CANDIDATE_HOURS,
@@ -973,6 +974,41 @@ export async function getAutoTrends(
     published: r.published,
     sensitive: r.sensitive,
     generatedBy: r.generated_by,
+  }));
+}
+
+/** Store signals from a pluggable input; a URL already stored is skipped. Old signals are deleted. */
+export async function insertSignals(signals: SignalInput[]): Promise<{ created: number }> {
+  if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
+  await ensureSchema();
+  const pool = getPool();
+  await pool.query(`DELETE FROM signals WHERE published_at < NOW() - make_interval(days => $1)`, [SIGNAL_RETENTION_DAYS]);
+  if (signals.length === 0) return { created: 0 };
+  const { rowCount } = await pool.query(
+    `INSERT INTO signals (source, author, title, url, published_at, engagement)
+     SELECT * FROM jsonb_to_recordset($1::jsonb) AS s(source TEXT, author TEXT, title TEXT, url TEXT, "publishedAt" TIMESTAMPTZ, engagement INTEGER)
+     ON CONFLICT (url) DO NOTHING`,
+    [JSON.stringify(signals)],
+  );
+  return { created: rowCount ?? 0 };
+}
+
+/** Recent signals for the collection (GET /api/ingest/signals). */
+export async function getSignals(hours = SIGNAL_MAX_AGE_HOURS): Promise<SignalInput[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const { rows } = await getPool().query<{ source: string; author: string; title: string; url: string; published_at: Date; engagement: number }>(
+    `SELECT source, author, title, url, published_at, engagement FROM signals
+     WHERE published_at > NOW() - make_interval(hours => $1) ORDER BY published_at DESC LIMIT 1000`,
+    [hours],
+  );
+  return rows.map((r) => ({
+    source: r.source,
+    author: r.author,
+    title: r.title,
+    url: r.url,
+    publishedAt: new Date(r.published_at).toISOString(),
+    engagement: r.engagement,
   }));
 }
 

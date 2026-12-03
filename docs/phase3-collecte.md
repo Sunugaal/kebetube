@@ -92,6 +92,8 @@ Voir [le PRD](./prd-tendances-auto.md). En bref :
 | --- | --- |
 | `GET /api/ingest/trends` | Sujets candidats : `new`, 5 sources au moins, moins de 48 h, sans tendance existante |
 | `POST /api/ingest/trends` | `{ topicId, title, summary, context, hashtags, category, generatedBy }` : publie (201), ravive l'existante (200) ou refuse (400 format, 404, 409 déjà traité, 422 interdit, fait absent des sources ou ton non neutre, 429 plafond de 3 par jour). Un sujet sensible est enregistré non publié (`sensitive: true` dans la réponse) ; 409 aussi quand le plafond de 2 brouillons sensibles par jour est atteint |
+| `POST /api/ingest/signals` | `{ signals: [{ source, author, title, url, publishedAt, engagement }] }` (200 au plus) : entrée branchable ([PRD X](./prd-collecte-x.md)). Texte nettoyé (liens, mentions, emojis), 48 h au plus, URL `https` unique, interdit écarté ; un signal invalide n'empêche pas les autres (`created`, `skipped`). Gardés 7 jours |
+| `GET /api/ingest/signals?hours=48` | Signaux récents, lus par la collecte (nœud « Signaux externes »). Ils ne comptent que dans les sujets confirmés : une source sociale compte pour une seule source, et seulement si 3 comptes au moins (20 réactions chacun) portent le sujet |
 | `GET /api/ingest/auto-published` | Contient aussi `trends`, les tendances créées sur la période |
 
 Le rédacteur est un script du serveur d'automatisation (hors de ce dépôt), lancé après chaque collecte.
