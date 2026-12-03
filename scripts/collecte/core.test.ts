@@ -15,6 +15,8 @@ import {
   toIngestPayload,
   velocity,
   isAutoPublishable,
+  trendingChannels,
+  discoveredFeeds,
 } from './core.mjs';
 
 const now = new Date('2026-12-01T10:00:00Z');
@@ -170,7 +172,18 @@ describe('workflow n8n', () => {
   it('exécute le nœud « Trier » comme n8n', () => {
     const nodes = buildWorkflow().nodes;
     const code = (name: string) => nodes.find((n) => n.name === name)?.parameters.jsCode as string;
-    const feeds = new Function(code('Sources'))() as { json: { kind: string } }[];
+    const discoveredId = `UC${'z'.repeat(22)}`;
+    const stored = () => ({ first: () => ({ json: { channels: [{ channelId: discoveredId, name: 'Chaîne en tendance', category: 'musique' }] } }) });
+    const feeds = new Function('$', code('Sources'))(stored) as { json: { kind: string; url: string; mode: string } }[];
+    expect(feeds.at(-1)?.json).toBeDefined();
+    const added = feeds.find((f) => f.json.url.endsWith(discoveredId));
+    expect(added?.json.mode).toBe('corrobore');
+    // Discovery down (error item): the fixed list alone.
+    const fallback = new Function('$', code('Sources'))(() => ({ first: () => ({ json: { error: 'HTTP 500' } }) })) as unknown[];
+    expect(fallback).toHaveLength(feeds.length - 1);
+    const chart = { items: [{ ...chartItem('trend000002', { channelId: discoveredId }), snippet: { ...chartItem('trend000002', { channelId: discoveredId }).snippet, publishedAt: new Date().toISOString() } }] };
+    const [today] = new Function('$', code('Chaînes du jour'))(() => ({ first: () => ({ json: chart }) })) as { json: { channels: { channelId: string }[] } }[];
+    expect(today.json.channels.map((c) => c.channelId)).toEqual([discoveredId]);
     const entry = `<entry><yt:videoId>FPz7tMCy8S4</yt:videoId><title>Ada Fass et Balla Gaye</title><published>${new Date().toISOString()}</published></entry>`;
     const item = `<item><title>Ada Fass bat Balla Gaye</title><pubDate>${new Date().toUTCString()}</pubDate></item>`;
     const responses = feeds.map((f, i) => ({
@@ -287,7 +300,7 @@ it('le nœud Tendances du workflow n’a pas de vraie clé et alimente « Trier 
   expect(JSON.stringify(buildWorkflow())).not.toMatch(/AIza[\w-]{20,}/);
 
   const code = (name: string) => nodes.find((n) => n.name === name)?.parameters.jsCode as string;
-  const feeds = new Function(code('Sources'))() as { json: { kind: string } }[];
+  const feeds = new Function('$', code('Sources'))(() => ({ first: () => ({ json: { channels: [] } }) })) as { json: { kind: string } }[];
   const entry = `<entry><yt:videoId>FPz7tMCy8S4</yt:videoId><title>Ada Fass et Balla Gaye</title><published>${new Date().toISOString()}</published></entry>`;
   const responses = feeds.map((f, i) => ({ json: { data: f.json.kind === 'youtube' ? entry : '' }, pairedItem: { item: i } }));
   const chartData = { items: [{ ...chartItem('trend000001'), snippet: { ...chartItem('trend000001').snippet, publishedAt: new Date().toISOString() } }] };
@@ -347,5 +360,36 @@ describe('velocity', () => {
 
   it('ne contourne pas la charte', () => {
     expect(select([video({ views: 4000, title: 'Sonko répond' }), ...older(1000)])).toEqual([]);
+  });
+});
+
+describe('chaînes découvertes', () => {
+  const id = (n: string) => `UC${n.repeat(22)}`;
+  const charted = (channelId: string | undefined, channel: string, category = 'musique') => ({ channelId, channel, category });
+  it('garde une entrée par chaîne en tendance, sans la liste fixe ni identifiant invalide', () => {
+    const out = trendingChannels(
+      [charted(id('a'), 'Wally B. Seck'), charted(id('a'), 'Wally B. Seck'), charted(id('b'), 'RTS', 'societe'), charted(undefined, 'Sans id')] as never[],
+      [id('b')],
+    );
+    expect(out).toEqual([{ channelId: id('a'), name: 'Wally B. Seck', category: 'musique' }]);
+  });
+  it('ne suit une chaîne de gaming que si elle est sénégalaise, jamais une chaîne « - Topic »', () => {
+    const out = trendingChannels([
+      { channelId: id('f'), channel: 'ALTOGAMING', category: 'culture', gaming: true },
+      { channelId: id('g'), channel: 'PRO GALSEN GAMING', category: 'culture', gaming: true },
+      { channelId: id('h'), channel: 'Release - Topic', category: 'musique' },
+    ] as never[]);
+    expect(out.map((c) => c.name)).toEqual(['PRO GALSEN GAMING']);
+  });
+  it('lit l’identifiant de chaîne dans les tendances', () => {
+    const out = parseYouTubeTrending({ items: [chartItem('aaaaaaaaaaa', { channelId: id('c') }), chartItem('bbbbbbbbbbb', { channelId: 'pas-un-id' })] }, { now, maxAgeDays: 14 });
+    expect(out.map((v) => v.channelId)).toEqual([id('c'), undefined]);
+  });
+  it('transforme les chaînes renvoyées par l’app en flux à confirmer', () => {
+    const feeds = discoveredFeeds([{ channelId: id('d'), name: 'Nouvelle chaîne', category: 'humour' }, { channelId: id('e'), name: 'Fixe' }, { channelId: 'x', name: 'Invalide' }], [id('e')]);
+    expect(feeds).toEqual([
+      { kind: 'youtube', name: 'Nouvelle chaîne', category: 'humour', mode: 'corrobore', discovered: true, url: `https://www.youtube.com/feeds/videos.xml?channel_id=${id('d')}` },
+    ]);
+    expect(discoveredFeeds(undefined)).toEqual([]);
   });
 });

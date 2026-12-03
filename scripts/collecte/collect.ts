@@ -18,6 +18,8 @@ import {
   parseYouTubeTrending,
   selectCandidates,
   toIngestPayload,
+  trendingChannels,
+  discoveredFeeds,
 } from './core.mjs';
 
 interface Channel {
@@ -73,23 +75,6 @@ async function fetchText(name: string, url: string): Promise<string> {
 const sources: Sources = JSON.parse(await readFile(new URL('./sources.json', import.meta.url), 'utf8'));
 const channels = sources.channels.filter((c) => c.channelId && c.enabled);
 
-const videos = (
-  await Promise.all(
-    channels.map(async (c) => {
-      const xml = await fetchText(c.name, `https://www.youtube.com/feeds/videos.xml?channel_id=${c.channelId}`);
-      return parseYouTubeFeed(xml).map((v) => ({ ...v, channel: c.name, category: c.category, mode: c.mode }));
-    }),
-  )
-).flat();
-
-const signals = (
-  await Promise.all(
-    [...sources.media.map((m) => ({ ...m, kind: 'media' })), { ...sources.googleTrends, kind: 'google-trends' }].map(
-      async (f) => parseRssFeed(await fetchText(f.name, f.url)).map((i) => ({ ...i, source: f.name, kind: f.kind })),
-    ),
-  )
-).flat();
-
 const chart = sources.youtubeTrending;
 const youtubeKey = process.env.YOUTUBE_API_KEY ?? '';
 let trending: ReturnType<typeof parseYouTubeTrending> = [];
@@ -103,6 +88,42 @@ if (youtubeKey) {
 
 const base = process.env.KEBETUBE_BASE_URL?.replace(/\/$/, '') ?? '';
 const key = process.env.KEBETUBE_API_KEY ?? '';
+// Discovered channels (still charting in the last 30 days), stored by the app; without --push only today's.
+const fixedIds = channels.map((c) => c.channelId as string);
+let discovered: unknown[] = trendingChannels(trending, fixedIds);
+if (values.push && base && key) {
+  try {
+    const res = await fetch(`${base}/api/ingest/channels`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ channels: discovered }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    discovered = ((await res.json()) as { channels: unknown[] }).channels;
+  } catch (err) {
+    console.error(`✗ chaînes découvertes : ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+const feedList = [
+  ...channels.map((c) => ({ name: c.name, category: c.category, mode: c.mode, url: `https://www.youtube.com/feeds/videos.xml?channel_id=${c.channelId}` })),
+  ...discoveredFeeds(discovered, fixedIds),
+];
+
+const videos = (
+  await Promise.all(
+    feedList.map(async (f) => parseYouTubeFeed(await fetchText(f.name, f.url)).map((v) => ({ ...v, channel: f.name, category: f.category, mode: f.mode }))),
+  )
+).flat();
+
+const signals = (
+  await Promise.all(
+    [...sources.media.map((m) => ({ ...m, kind: 'media' })), { ...sources.googleTrends, kind: 'google-trends' }].map(
+      async (f) => parseRssFeed(await fetchText(f.name, f.url)).map((i) => ({ ...i, source: f.name, kind: f.kind })),
+    ),
+  )
+).flat();
+
 let queue: { known: string[]; pending: number } = { known: [], pending: 0 };
 if (values.push) {
   if (!base || !key) {
@@ -135,7 +156,7 @@ const candidates = selectCandidates({
 const topics = confirmedTopics({ videos, signals, now, lookbackHours: sources.lookbackHours });
 const autoPublish = { now, ...sources.autoPublish };
 
-console.log(`${channels.length} chaînes, ${videos.length} vidéos lues, ${signals.length} signaux, ${trending.length} vidéos en tendance retenues`);
+console.log(`${channels.length} chaînes fixes + ${feedList.length - channels.length} découvertes, ${videos.length} vidéos lues, ${signals.length} signaux, ${trending.length} vidéos en tendance retenues`);
 if (values.push) console.log(`${queue.pending} en attente de curation (arrêt à ${sources.maxPending})`);
 console.log(`\nSujets confirmés par au moins deux sources :`);
 for (const t of topics) console.log(`- ${t.words.join(' ')} (${t.sources.join(', ')}) : ${t.titles[0]}`);

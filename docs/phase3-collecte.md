@@ -59,6 +59,15 @@ Un `status` explicite gagne toujours sur `autoPublish`. Une vidéo publiée ains
 
 **Gaming** : écarté des tendances, sauf en français (langue de la vidéo ou de l'audio) ou venant d'une chaîne au nom sénégalais (Sénégal, 221, Dakar, Galsen, wolof, SN).
 
+## Chaînes découvertes (3 décembre 2026)
+
+La liste fixe de `sources.json` ne suffit pas : les chaînes influentes changent. À chaque passage :
+1. « Chaînes du jour » prend les chaînes des vidéos retenues dans les tendances YouTube Sénégal (donc sans clip en langue étrangère), hors liste fixe (`trendingChannels`). Une vidéo de gaming en français peut être en tendance, mais seule une chaîne de gaming sénégalaise est suivie ; les chaînes « - Topic » générées par YouTube ne le sont pas.
+2. « Enregistrer les chaînes » les envoie à `POST /api/ingest/channels` (`{ "channels": [{ channelId, name, category }] }`, 50 au plus ; une entrée invalide est ignorée). L'app les garde dans `discovered_channels` (nombre de passages en tendance, une fois par 12 h au plus) et répond avec les chaînes vues en tendance depuis moins de **30 jours**, 40 au plus, les plus récentes d'abord. `GET /api/ingest/channels` donne la même liste.
+3. « Sources » ajoute leurs flux RSS à la liste fixe (`discoveredFeeds`), en mode `corrobore` : une vidéo d'une chaîne découverte n'est proposée que si une autre source porte le sujet, si elle décolle sur sa chaîne ou si elle est en tendance.
+
+Une chaîne qui ne revient plus dans les tendances sort d'elle-même après 30 jours. Si l'app ne répond pas, la collecte continue avec la liste fixe seule.
+
 ## Sujets confirmés
 
 La collecte enregistre aussi les sujets portés par au moins deux sources dans la table `confirmed_topics`. Les curateurs y voient chaque matin quoi traiter ; rien n'est public. Un sujet déjà vu depuis moins de 7 jours (mêmes mots ou un titre en commun) est complété, sans perdre son statut.

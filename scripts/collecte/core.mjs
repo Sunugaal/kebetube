@@ -109,6 +109,7 @@ const TRENDING_CATEGORY = { 10: 'musique', 17: 'sport', 23: 'humour' };
 /** Games streamed from abroad fill the SN chart: gaming is kept only in French or from a Senegalese channel. */
 const GAMING = /gaming|gamer|efoot|\b(gta|minecraft|roblox|fortnite|free fire|pubg|fc 2\d|fifa 2\d|simulation)\b/;
 const SENEGALESE_CHANNEL = /senegal|\b221\b|dakar|galsen|wolof|\bsn\b/;
+const CHANNEL_ID = /^UC[\w-]{22}$/;
 const FOREIGN_AUDIO = /^(en|es|pt|hi|ar|de|it|ja|ko|zh|ru|tr|id)\b/;
 
 /**
@@ -139,12 +140,46 @@ export function parseYouTubeTrending(data, { now, maxAgeDays }) {
       publishedAt,
       views: Number(item.statistics?.viewCount ?? 0),
       channel,
+      channelId: CHANNEL_ID.test(String(s.channelId ?? '')) ? String(s.channelId) : undefined,
       category: TRENDING_CATEGORY[Number(s.categoryId)] ?? 'culture',
       mode: 'direct',
       trending: index + 1,
+      ...(gaming ? { gaming: true } : {}),
     });
   });
   return videos;
+}
+
+/**
+ * Channels of the chart videos kept by parseYouTubeTrending (so no foreign gaming or foreign-language
+ * clip), minus the fixed list: stored by the app, they are followed while they keep charting. A gaming
+ * video may chart, but only a Senegalese gaming channel is followed for good; YouTube's generated
+ * "- Topic" channels are left out.
+ */
+export function trendingChannels(trending, fixedIds = /** @type {string[]} */ ([])) {
+  const fixed = new Set(fixedIds);
+  const seen = new Map();
+  for (const v of trending) {
+    if (!v.channelId || fixed.has(v.channelId) || seen.has(v.channelId) || !v.channel) continue;
+    if (/ - topic$/i.test(v.channel) || (v.gaming && !SENEGALESE_CHANNEL.test(normalizeText(v.channel)))) continue;
+    seen.set(v.channelId, { channelId: v.channelId, name: v.channel.slice(0, 100), category: v.category });
+  }
+  return [...seen.values()];
+}
+
+/** RSS feeds of the discovered channels the app returned, minus the fixed list: they need corroboration. */
+export function discoveredFeeds(channels, fixedIds = /** @type {string[]} */ ([])) {
+  const fixed = new Set(fixedIds);
+  return (Array.isArray(channels) ? channels : [])
+    .filter((c) => c && CHANNEL_ID.test(String(c.channelId)) && !fixed.has(c.channelId) && c.name)
+    .map((c) => ({
+      kind: 'youtube',
+      name: String(c.name),
+      category: c.category,
+      mode: 'corrobore',
+      discovered: true,
+      url: `https://www.youtube.com/feeds/videos.xml?channel_id=${c.channelId}`,
+    }));
 }
 
 export function isRecent(publishedAt, now, hours) {
