@@ -25,7 +25,25 @@ export function buildWorkflow() {
   const { lookbackHours, maxVideos, maxPending, maxPerChannel, maxPerTopic, reservedDirect, minRatio, minViews } = sources;
   const chart = sources.youtubeTrending;
 
-  const sourcesCode = `const feeds = ${JSON.stringify(feeds, null, 2)};\nreturn feeds.map((json) => ({ json }));\n`;
+  const fixedIds = channels.map((c) => c.channelId);
+  const core = read('./core.mjs').replace(/^export /gm, '');
+  // Chart channels of the day, sent to the app, which answers with every channel still charting.
+  const channelsCode =
+    core +
+    `
+const fixedIds = ${JSON.stringify(fixedIds)};
+const trending = parseYouTubeTrending($('${chart.name}').first().json, { now: new Date(), maxAgeDays: ${chart.maxAgeDays} });
+return [{ json: { channels: trendingChannels(trending, fixedIds) } }];
+`;
+  // Discovery down (app error): the fixed list alone.
+  const sourcesCode =
+    core +
+    `
+const fixed = ${JSON.stringify(feeds, null, 2)};
+const stored = $('Enregistrer les chaînes').first().json;
+const feeds = [...fixed, ...discoveredFeeds(stored && stored.channels, ${JSON.stringify(fixedIds)})];
+return feeds.map((json) => ({ json }));
+`;
   // Shared by both Code nodes: turn the raw responses into videos and signals.
   const readFeeds = `
 const feeds = $('Sources').all().map((i) => i.json);
@@ -107,6 +125,25 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
         },
         { onError: 'continueRegularOutput', position: [165, 200] },
       ),
+      node('chaines', 'Chaînes du jour', 'code', 2, 190, { jsCode: channelsCode }, { position: [190, 200] }),
+      node(
+        'envoi-chaines',
+        'Enregistrer les chaînes',
+        'httpRequest',
+        4.2,
+        205,
+        {
+          method: 'POST',
+          url: 'https://VOTRE-INSTANCE/api/ingest/channels',
+          authentication: 'genericCredentialType',
+          genericAuthType: 'httpHeaderAuth',
+          sendBody: true,
+          specifyBody: 'json',
+          jsonBody: '={{ JSON.stringify($json) }}',
+          options: { timeout: 30000 },
+        },
+        { onError: 'continueRegularOutput', position: [205, 400] },
+      ),
       node('sources', 'Sources', 'code', 2, 220, { jsCode: sourcesCode }),
       node(
         'flux',
@@ -168,7 +205,9 @@ return [{ json: { topics: confirmedTopics({ videos, signals, now: new Date(), lo
     connections: {
       '11 h et 18 h (Dakar)': { main: [[{ node: 'File d’attente', type: 'main', index: 0 }]] },
       'File d’attente': { main: [[{ node: chart.name, type: 'main', index: 0 }]] },
-      [chart.name]: { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
+      [chart.name]: { main: [[{ node: 'Chaînes du jour', type: 'main', index: 0 }]] },
+      'Chaînes du jour': { main: [[{ node: 'Enregistrer les chaînes', type: 'main', index: 0 }]] },
+      'Enregistrer les chaînes': { main: [[{ node: 'Sources', type: 'main', index: 0 }]] },
       Sources: { main: [[{ node: 'Lire les flux', type: 'main', index: 0 }]] },
       'Lire les flux': {
         main: [

@@ -102,6 +102,16 @@ CREATE TABLE IF NOT EXISTS confirmed_topics (
   last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Channels seen in the YouTube SN chart: followed by the collection while they keep charting.
+CREATE TABLE IF NOT EXISTS discovered_channels (
+  channel_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL CHECK (category IN ('musique', 'humour', 'culture', 'societe', 'sport', 'religion')),
+  first_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  times_seen INTEGER NOT NULL DEFAULT 1
+);
+
 -- Set when the collection published a video without a curator (daily cap, daily digest).
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS auto_published_at TIMESTAMPTZ;
 

@@ -768,3 +768,65 @@ export async function getIngestQueue(): Promise<{ known: string[]; pending: numb
     submitted: Number(pending.rows[0]?.submitted ?? 0),
   };
 }
+
+export interface DiscoveredChannel {
+  channelId: string;
+  name: string;
+  category: Category;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  timesSeen: number;
+}
+
+/** A channel that has not charted for this long is no longer followed. */
+export const DISCOVERED_CHANNEL_DAYS = 30;
+/** RSS feeds the collection may add to the fixed list. */
+export const DISCOVERED_CHANNEL_LIMIT = 40;
+
+/** Channels charting at most DISCOVERED_CHANNEL_DAYS ago, the most recent and most frequent first. */
+export async function getDiscoveredChannels(): Promise<DiscoveredChannel[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const { rows } = await getPool().query<{
+    channel_id: string;
+    name: string;
+    category: Category;
+    first_seen_at: Date;
+    last_seen_at: Date;
+    times_seen: number;
+  }>(
+    `SELECT * FROM discovered_channels WHERE last_seen_at > NOW() - make_interval(days => $1)
+     ORDER BY last_seen_at DESC, times_seen DESC LIMIT $2`,
+    [DISCOVERED_CHANNEL_DAYS, DISCOVERED_CHANNEL_LIMIT],
+  );
+  return rows.map((r) => ({
+    channelId: r.channel_id,
+    name: r.name,
+    category: r.category,
+    firstSeenAt: r.first_seen_at.toISOString(),
+    lastSeenAt: r.last_seen_at.toISOString(),
+    timesSeen: r.times_seen,
+  }));
+}
+
+/** Record the chart channels of a run (already validated by the route), then return the followed ones. */
+export async function recordDiscoveredChannels(
+  channels: { channelId: string; name: string; category: Category }[],
+): Promise<DiscoveredChannel[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchema();
+  const pool = getPool();
+  for (const c of channels) {
+    // The name and category follow the channel; the count only grows once per 12 h (two runs a day).
+    await pool.query(
+      `INSERT INTO discovered_channels (channel_id, name, category) VALUES ($1, $2, $3)
+       ON CONFLICT (channel_id) DO UPDATE SET
+         name = EXCLUDED.name,
+         category = EXCLUDED.category,
+         times_seen = discovered_channels.times_seen + CASE WHEN discovered_channels.last_seen_at < NOW() - INTERVAL '12 hours' THEN 1 ELSE 0 END,
+         last_seen_at = NOW()`,
+      [c.channelId, c.name, c.category],
+    );
+  }
+  return getDiscoveredChannels();
+}
