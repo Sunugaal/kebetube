@@ -95,7 +95,7 @@ Un sujet repéré par au moins 5 sources peut devenir une tendance publiée sans
 
 - **L'app ne dépend d'aucun modèle.** Elle expose les sujets candidats (`GET /api/ingest/trends`) et reçoit des brouillons (`POST /api/ingest/trends`, clé `KEBETUBE_API_KEY`). N'importe quel client peut les écrire : script, workflow n8n, humain.
 - **L'app vérifie chaque brouillon** : format, charte, noms et chiffres présents dans les titres des sources, doublon avec une tendance existante, plafond de 3 par jour. Un modèle ne fait que proposer.
-- **Modèles gratuits uniquement.** Le déploiement de référence utilise un modèle local (Ollama, `qwen3.5:4b`) puis, en secours, des modèles **gratuits** d'OpenRouter (identifiants en `:free`). Aucun modèle payant n'est appelé ; en ajouter un est une décision du mainteneur, avec un plafond de dépense.
+- **Modèles gratuits uniquement.** Le déploiement de référence utilise des modèles **gratuits** d'OpenRouter (identifiants en `:free`) puis, en secours, un modèle local (Ollama, `qwen3.5:4b`). Aucun modèle payant n'est appelé ; en ajouter un est une décision du mainteneur, avec un plafond de dépense.
 - **Sans IA**, la fonction reste utilisable : les tendances s'écrivent dans le back-office, et le statut automatique fonctionne sans modèle. Une rédaction sans modèle (gabarits à partir des titres) est envisagée.
 
 ## Contribuer (Open-Source)
@@ -104,4 +104,4 @@ Les contributions externes (code, UI mobile, recherche wolof, tests, signalement
 
 Pour les agents IA intervenant sur le dépôt : voir [`CLAUDE.md`](CLAUDE.md) et [`AGENTS.md`](AGENTS.md).
 
-Feuille de route complète : [`docs/PRD.md`](docs/PRD.md) et [`docs/sources-de-depart.md`](docs/sources-de-depart.md).
+Feuille de route complète : [`docs/PRD.md`](docs/PRD.md), [`docs/prd-collecte-x.md`](docs/prd-collecte-x.md) (collecte X et entrées branchables) et [`docs/sources-de-depart.md`](docs/sources-de-depart.md).

@@ -35,9 +35,9 @@ Après chaque collecte (11 h 20 et 18 h 20, heure de Dakar), un script du serveu
 2. en traite 2 au plus. Pour chacun, il donne les titres (20 au plus) à l'IA, qui rend un titre, une phrase de résumé, 2 ou 3 phrases de contexte, 2 à 4 hashtags et une catégorie, ou un refus ;
 3. envoie le brouillon à l'app (`POST /api/ingest/trends`), qui le vérifie à nouveau et le publie.
 
-Rédacteurs, dans l'ordre :
-1. **Ollama** sur le VPS (`qwen3.5:4b`, 30 à 60 s par sujet, gratuit, rien ne sort du VPS). Il prend le verrou commun aux tâches Ollama et attend au plus 10 minutes ;
-2. **OpenRouter**, seulement si une clé `OPENROUTER_API_KEY` est configurée dans l'environnement privé du script : modèles **gratuits uniquement** (`OPENROUTER_MODELS`, par défaut Gemma 4 31B puis Nemotron 3 Ultra). Le script ignore tout identifiant qui ne finit pas par `:free` et demande à OpenRouter un prix maximal de zéro. Le 3 décembre 2026, aucun modèle DeepSeek n'était gratuit ; le propriétaire a refusé DeepSeek V4.1 Flash payant (environ 0,01 centime par tendance) pour l'instant.
+Rédacteurs, dans l'ordre (le propriétaire a inversé l'ordre initial le 3 décembre 2026 : meilleure rédaction d'abord, IA locale en secours) :
+1. **OpenRouter**, seulement si une clé `OPENROUTER_API_KEY` est configurée dans l'environnement privé du script : modèles **gratuits uniquement** (`OPENROUTER_MODELS`, par défaut Gemma 4 31B puis Nemotron 3 Ultra). Le script ignore tout identifiant qui ne finit pas par `:free` et demande à OpenRouter un prix maximal de zéro. Les modèles gratuits conservent les requêtes : le compte doit l'accepter, ce qui est sans enjeu ici, car seuls des titres publics sont envoyés. Le 3 décembre 2026, aucun modèle DeepSeek n'était gratuit ; le propriétaire a refusé DeepSeek V4.1 Flash payant pour l'instant ;
+2. **Ollama** sur le VPS (`qwen3.5:4b`, 30 à 60 s par sujet, gratuit, rien ne sort du VPS), en secours. Il prend le verrou commun aux tâches Ollama et attend au plus 10 minutes.
 
 Un brouillon refusé par l'app pour un nom ou un chiffre inventé est réécrit une fois par le même rédacteur, puis passe au suivant. Si tous les rédacteurs jugent le sujet hors charte, il est marqué `ignored`.
 
