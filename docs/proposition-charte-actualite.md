@@ -1,6 +1,6 @@
 # Proposition : charte V2 « actualité neutre »
 
-Rédigée le 3 décembre 2026 à la demande du propriétaire. Statut : **adoptée par le propriétaire le 3 décembre 2026**, à construire. Remplace la [charte éditoriale V1](./PRD.md#deuxième-revue-et-charte-éditoriale).
+Rédigée le 3 décembre 2026 à la demande du propriétaire. Statut : **adoptée par le propriétaire le 3 décembre 2026**, construite le même jour (collecte, ingestion des vidéos, tendances automatiques). Remplace la [charte éditoriale V1](./PRD.md#deuxième-revue-et-charte-éditoriale).
 
 ## Pourquoi changer
 

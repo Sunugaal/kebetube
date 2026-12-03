@@ -11,7 +11,7 @@ import type { PoolClient } from 'pg';
 import { suggestTrend } from '@/lib/attach';
 import { ensureSchema, getPool, isDatabaseConfigured } from '@/lib/db';
 import { normalize, slugify } from '@/lib/format';
-import { keywords } from '../../scripts/collecte/core.mjs';
+import { charterLevel, keywords } from '../../scripts/collecte/core.mjs';
 import { resolveVideoFromLink } from '@/lib/oembed';
 import { isStorageConfigured, persistTikTokThumbnail } from '@/lib/storage';
 import type { TopicInput } from '@/lib/topics';
@@ -19,7 +19,10 @@ import {
   AUTO_TREND_DAILY_CAP,
   CANDIDATE_HOURS,
   TREND_MIN_SOURCES,
-  breaksCharter,
+  draftCharterLevel,
+  orderCandidates,
+  judgingWords,
+  SENSITIVE_DRAFT_DAILY_CAP,
   listedTrends,
   matchTrendForTopic,
   trendSlug,
@@ -489,8 +492,14 @@ export async function upsertIngestedVideo(input: {
   const tiktokHandle = resolved.platform === 'tiktok' ? tiktokHandleFromUrl(resolved.url) : null;
   const trustedSource =
     resolved.platform === 'youtube' || (tiktokHandle !== null && (await isValidatedTikTokCreator(tiktokHandle)));
+  // Charter V2: a sensitive or forbidden title always waits for a curator, whatever the collector asks.
+  const freeSubject = charterLevel(input.title ?? resolved.title) === 'libre';
   const autoPublish =
-    Boolean(input.autoPublish) && !input.status && trustedSource && (await autoPublishedToday()) < AUTO_PUBLISH_DAILY_CAP;
+    Boolean(input.autoPublish) &&
+    !input.status &&
+    trustedSource &&
+    freeSubject &&
+    (await autoPublishedToday()) < AUTO_PUBLISH_DAILY_CAP;
   const validTrends = input.trendSlugs?.length ? await getTrendsBySlugs(input.trendSlugs) : [];
   // A suggestion a curator checks on a pending video; linked straight away on an auto-published one
   // (decided 3 Dec 2026, docs/prd-tendances-auto.md): two significant words in common, no tie.
@@ -799,17 +808,17 @@ export async function refreshTrendStatuses(now = Date.now()): Promise<number> {
 }
 
 /** Subjects confirmed by enough sources, recent, still new: the ones a model may turn into a trend. */
-export async function getTrendCandidates(): Promise<ConfirmedTopic[]> {
+export async function getTrendCandidates(): Promise<(ConfirmedTopic & { sensitive: boolean })[]> {
   if (!isDatabaseConfigured()) return [];
   await ensureSchema();
   const { rows } = await getPool().query<TopicRow>(
     `SELECT * FROM confirmed_topics
      WHERE status = 'new' AND jsonb_array_length(sources) >= $1 AND last_seen_at > NOW() - make_interval(hours => $2)
-     ORDER BY jsonb_array_length(sources) DESC, last_seen_at DESC LIMIT 5`,
+     ORDER BY jsonb_array_length(sources) DESC, last_seen_at DESC LIMIT 20`,
     [TREND_MIN_SOURCES, CANDIDATE_HOURS],
   );
   const trends = await getTrends({ all: true });
-  return rows.map(mapTopic).filter((t) => !matchTrendForTopic(t, trends));
+  return orderCandidates(rows.map(mapTopic).filter((t) => !matchTrendForTopic(t, trends)));
 }
 
 export class TrendDraftError extends Error {
@@ -823,13 +832,14 @@ export class TrendDraftError extends Error {
 
 /**
  * Publish a trend written by a model from a confirmed subject. Refused (TrendDraftError) when the
- * subject is gone or already handled, the daily cap is reached, the charter keeps it out, or the draft
- * names a person, place or figure no source title contains. A subject an existing trend covers only
+ * subject is gone or already handled, the daily cap is reached, the charter forbids it, or the draft
+ * names a person, place or figure no source title contains. A sensitive subject (charter V2) is saved
+ * unpublished for a curator, and refused if the draft judges instead of describing. A subject an existing trend covers only
  * refreshes that trend. Recent published videos matching the new trend are linked to it.
  */
 export async function createAutoTrend(
   draft: TrendDraft,
-): Promise<{ slug: string; created: boolean; linked: number }> {
+): Promise<{ slug: string; created: boolean; linked: number; sensitive: boolean }> {
   if (!isDatabaseConfigured()) throw new Error('Base de données non configurée.');
   await ensureSchema();
   const pool = getPool();
@@ -844,13 +854,17 @@ export async function createAutoTrend(
     const topic = topicRows[0] ? mapTopic(topicRows[0]) : null;
     if (!topic) throw new TrendDraftError('Sujet introuvable.', 404);
     if (topic.status !== 'new') throw new TrendDraftError(`Sujet déjà traité (${topic.status}).`, 409);
-    if (breaksCharter(draft, topic.titles)) {
+    const level = draftCharterLevel(draft, topic.titles);
+    if (level === 'interdit') {
       await client.query(`UPDATE confirmed_topics SET status = 'ignored' WHERE id = $1`, [topic.id]);
       await client.query('COMMIT');
       throw new TrendDraftError('Sujet hors charte : ignoré.', 422);
     }
     const unknown = ungroundedFacts(draft, topic.titles);
     if (unknown.length > 0) throw new TrendDraftError(`Absent des sources : ${unknown.join(', ')}`, 422);
+    const sensitive = level === 'sensible';
+    const judging = sensitive ? judgingWords(draft) : [];
+    if (judging.length > 0) throw new TrendDraftError(`Ton non neutre : ${judging.join(', ')}`, 422);
 
     // The subject's words can be off (two titles sharing "mondial u17"): the draft's title counts too.
     const existing =
@@ -860,13 +874,23 @@ export async function createAutoTrend(
       await client.query('UPDATE trends SET last_signal_at = NOW() WHERE slug = $1', [existing]);
       await client.query(`UPDATE confirmed_topics SET status = 'used' WHERE id = $1`, [topic.id]);
       await client.query('COMMIT');
-      return { slug: existing, created: false, linked: 0 };
+      return { slug: existing, created: false, linked: 0, sensitive };
     }
+    // Two separate caps: published trends (3) and sensitive drafts for a curator (2).
     const { rows: countRows } = await client.query<{ n: string }>(
-      `SELECT COUNT(*) AS n FROM trends WHERE auto_generated_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+      `SELECT COUNT(*) AS n FROM trends WHERE NOT sensitive AND auto_generated_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
     );
-    if (Number(countRows[0]?.n ?? 0) >= AUTO_TREND_DAILY_CAP) {
+    if (!sensitive && Number(countRows[0]?.n ?? 0) >= AUTO_TREND_DAILY_CAP) {
       throw new TrendDraftError(`Plafond de ${AUTO_TREND_DAILY_CAP} tendances automatiques par jour atteint.`, 429);
+    }
+    if (sensitive) {
+      // 409, not 429: the subject stays new for a later run and the other subjects go on.
+      const { rows: sensitiveRows } = await client.query<{ n: string }>(
+        `SELECT COUNT(*) AS n FROM trends WHERE sensitive AND auto_generated_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+      );
+      if (Number(sensitiveRows[0]?.n ?? 0) >= SENSITIVE_DRAFT_DAILY_CAP) {
+        throw new TrendDraftError(`Plafond de ${SENSITIVE_DRAFT_DAILY_CAP} brouillons sensibles par jour atteint.`, 409);
+      }
     }
     const base = trendSlug(draft.title) || `tendance-${topic.id}`;
     const { rows: taken } = await client.query<{ slug: string }>(
@@ -878,9 +902,21 @@ export async function createAutoTrend(
     for (let i = 2; used.has(slug); i += 1) slug = `${base}-${i}`;
     await client.query(
       `INSERT INTO trends (slug, title, summary, context, hashtags, status, category, started_at, updated_at, published,
-                           last_signal_at, auto_generated_at, topic_id, generated_by)
-       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, 'montante', $6, NOW(), NOW(), TRUE, NOW(), NOW(), $7, $8)`,
-      [slug, draft.title, draft.summary, JSON.stringify(draft.context), JSON.stringify(draft.hashtags), draft.category, topic.id, draft.generatedBy],
+                           last_signal_at, auto_generated_at, topic_id, generated_by, sensitive)
+       VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, 'montante', $6, NOW(), NOW(), $9, NOW(), NOW(), $7, $8, $10)`,
+      [
+        slug,
+        draft.title,
+        draft.summary,
+        JSON.stringify(draft.context),
+        JSON.stringify(draft.hashtags),
+        draft.category,
+        topic.id,
+        draft.generatedBy,
+        // Charter V2: a sensitive draft waits for a curator (NocoDB, `published`).
+        !sensitive,
+        sensitive,
+      ],
     );
     await client.query(`UPDATE confirmed_topics SET status = 'used' WHERE id = $1`, [topic.id]);
     // Published videos of the last 3 days that clearly belong to it (same rule as the suggestion).
@@ -908,7 +944,7 @@ export async function createAutoTrend(
       linked += res.rowCount ?? 0;
     }
     await client.query('COMMIT');
-    return { slug, created: true, linked };
+    return { slug, created: true, linked, sensitive };
   } catch (err) {
     if (!(err instanceof TrendDraftError && err.status === 422 && err.message.startsWith('Sujet hors charte'))) {
       await client.query('ROLLBACK').catch(() => undefined);
@@ -922,15 +958,22 @@ export async function createAutoTrend(
 /** Trends written by a model in the last `hours`, for the daily digest (unpublished ones included). */
 export async function getAutoTrends(
   hours: number,
-): Promise<{ slug: string; title: string; summary: string; published: boolean; generatedBy: string | null }[]> {
+): Promise<{ slug: string; title: string; summary: string; published: boolean; sensitive: boolean; generatedBy: string | null }[]> {
   if (!isDatabaseConfigured()) return [];
   await ensureSchema();
-  const { rows } = await getPool().query<{ slug: string; title: string; summary: string; published: boolean; generated_by: string | null }>(
-    `SELECT slug, title, summary, published, generated_by FROM trends
+  const { rows } = await getPool().query<{ slug: string; title: string; summary: string; published: boolean; sensitive: boolean; generated_by: string | null }>(
+    `SELECT slug, title, summary, published, sensitive, generated_by FROM trends
      WHERE auto_generated_at > NOW() - make_interval(hours => $1) ORDER BY auto_generated_at DESC`,
     [hours],
   );
-  return rows.map((r) => ({ slug: r.slug, title: r.title, summary: r.summary, published: r.published, generatedBy: r.generated_by }));
+  return rows.map((r) => ({
+    slug: r.slug,
+    title: r.title,
+    summary: r.summary,
+    published: r.published,
+    sensitive: r.sensitive,
+    generatedBy: r.generated_by,
+  }));
 }
 
 export async function getConfirmedTopics(status: TopicStatus, hours: number): Promise<ConfirmedTopic[]> {

@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   if (!isAuthorizedApiRequest(req)) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
   }
-  const topics = (await getTrendCandidates()).map(({ id, words, sources, titles }) => ({ id, words, sources, titles }));
+  const topics = (await getTrendCandidates()).map(({ id, words, sources, titles, sensitive }) => ({ id, words, sources, titles, sensitive }));
   return NextResponse.json({ ok: true, topics });
 }
 

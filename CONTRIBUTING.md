@@ -67,7 +67,7 @@ docs/
    - Seules les miniatures TikTok (dont les URLs expirent) sont mises en cache via `src/lib/storage.ts`.
 3. **Vie privée** : aucun compte requis, aucune adresse IP stockée en clair (identifiant de session haché côté serveur pour l'anti-spam et les réactions).
 4. **Curation humaine** : les soumissions publiques créent des vidéos en statut `pending` (jamais publiées automatiquement sans validation).
-5. **Charte éditoriale V1** : culture, musique, humour, sport, diaspora, société ; pas de contenus intimes/humiliants ni d'attaques personnelles (voir [`docs/PRD.md`](docs/PRD.md#deuxi%C3%A8me-revue-et-charte-%C3%A9ditoriale)).
+5. **Charte éditoriale V2 « actualité neutre »** : libre (culture, musique, humour, sport, diaspora, société), sensible (politique, justice, armée, migration, drames, religion : toujours validé par un curateur, écrit de façon neutre), interdit (contenus intimes ou humiliants, particuliers mis en cause, haine). Voir [`docs/proposition-charte-actualite.md`](docs/proposition-charte-actualite.md).
 
 ---
 
