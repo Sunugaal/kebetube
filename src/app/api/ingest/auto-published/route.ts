@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAuthorizedApiRequest } from '@/lib/auth';
-import { getAutoPublishedVideos } from '@/lib/data';
+import { getAutoPublishedVideos, getAutoTrends } from '@/lib/data';
 
-/** What the collection published without a curator in the last `hours` (default 24): daily digest. */
+/** What went public without a curator in the last `hours` (default 24), videos and trends: daily digest. */
 export async function GET(req: NextRequest) {
   if (!isAuthorizedApiRequest(req)) {
     return NextResponse.json({ error: 'Non autorisé.' }, { status: 401 });
@@ -19,5 +19,6 @@ export async function GET(req: NextRequest) {
     status,
     page: `/app/video/${id}`,
   }));
-  return NextResponse.json({ ok: true, hours, count: videos.length, videos });
+  const trends = (await getAutoTrends(hours)).map((t) => ({ ...t, page: `/app/tendances/${t.slug}` }));
+  return NextResponse.json({ ok: true, hours, count: videos.length, videos, trends });
 }

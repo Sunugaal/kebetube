@@ -73,13 +73,13 @@ Risques acceptés : conditions d'utilisation de TikTok, panne si l'outil Apify c
 
 ## IA
 
-L'IA prépare, l'humain publie : rien ne sort sans validation d'un curateur, parce qu'une erreur de contexte culturel coûte plus cher qu'un retard.
+L'IA prépare, l'humain publie : rien ne sort sans validation d'un curateur, parce qu'une erreur de contexte culturel coûte plus cher qu'un retard. Exception décidée le 3 décembre 2026 : les tendances nées d'un sujet confirmé par 5 sources sont publiées directement, sous les garde-fous du [PRD tendances automatiques](./prd-tendances-auto.md).
 
 | Tâche | Entrée | Sortie | Validation |
 | --- | --- | --- | --- |
 | Brouillon de contexte | Titre, description, transcription si disponible | Label + 2 à 4 points de contexte | Curateur corrige puis publie |
 | Tags et rattachement | Vidéo + liste des tendances actives | Catégorie, hashtags, tendance(s) suggérée(s) | Curateur accepte ou refuse |
-| Détection de tendances | Envois, recherches, vidéos populaires SN | Groupes de sujets qui montent, avec un titre proposé | Curateur crée la Tendance |
+| Détection de tendances | Sujets confirmés par 5 sources ou plus | Tendance complète (titre, résumé, contexte, hashtags) | Publiée directement après contrôle par l'app, retrait au vu du résumé de 20 h (décidé le 3 décembre 2026, [PRD tendances automatiques](./prd-tendances-auto.md)) |
 | Traduction | Contexte en français | Version wolof et anglaise | Relecture par un locuteur |
 | Recherche intelligente | Requête de l'utilisateur (orthographe wolof variable) | Vidéos et tendances correspondantes | Automatique |
 
@@ -92,7 +92,7 @@ Vous deux ne traitez que ce que la machine et la communauté ne savent pas tranc
 | Qui | Fait | Ne fait pas |
 | --- | --- | --- |
 | Vous deux | Créer et valider les tendances (titre, contexte) ; veille TikTok et X ; trancher les cas douteux et signalés ; masquer une vidéo publiée automatiquement si besoin | Relire chaque vidéo |
-| IA (lancée par n8n) | Rattacher chaque vidéo à une tendance, proposer catégorie et hashtags ; brouillon de contexte ; score de risque de modération | Publier une tendance seule |
+| IA (lancée par n8n ou le VPS) | Rattacher chaque vidéo à une tendance, proposer catégorie et hashtags ; rédiger une tendance à partir d'un sujet confirmé par 5 sources ; score de risque de modération | Publier une tendance hors charte ou avec un fait absent des sources |
 | Communauté | Envoyer des liens, voter « c'est tendance », signaler ; avec un compte : proposer une correction de contexte | Modifier directement le contenu |
 | Automatique | Vérifier que le lien est valide, public, intégrable et pas en double ; publier les vidéos YouTube collectées les plus sûres (voir ci-dessous) | Publier une proposition du public, ou le TikTok d'un créateur jamais validé |
 

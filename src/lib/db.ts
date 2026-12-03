@@ -115,6 +115,14 @@ CREATE TABLE IF NOT EXISTS discovered_channels (
 -- Set when the collection published a video without a curator (daily cap, daily digest).
 ALTER TABLE videos ADD COLUMN IF NOT EXISTS auto_published_at TIMESTAMPTZ;
 
+-- Automatic trends (docs/prd-tendances-auto.md): last source seen (drives the status), and for
+-- trends written by a model, when, from which subject and by which model.
+ALTER TABLE trends ADD COLUMN IF NOT EXISTS last_signal_at TIMESTAMPTZ;
+UPDATE trends SET last_signal_at = updated_at WHERE last_signal_at IS NULL;
+ALTER TABLE trends ADD COLUMN IF NOT EXISTS auto_generated_at TIMESTAMPTZ;
+ALTER TABLE trends ADD COLUMN IF NOT EXISTS topic_id INTEGER;
+ALTER TABLE trends ADD COLUMN IF NOT EXISTS generated_by TEXT;
+
 CREATE INDEX IF NOT EXISTS idx_videos_status_added ON videos (status, added_at DESC);
 CREATE INDEX IF NOT EXISTS idx_video_trends_slug ON video_trends (trend_slug);
 CREATE INDEX IF NOT EXISTS idx_reactions_target ON reactions (target_type, target_id);
