@@ -103,5 +103,37 @@ Les tweets passent par la même charte que les autres sources. Le propriétaire 
 
 ## Questions ouvertes
 
-- Liste des comptes X suivis : à constituer avec le propriétaire (sur le modèle des 15 comptes TikTok).
+- Liste des comptes X suivis : proposition ci-dessous, à valider par le propriétaire.
+
+## Essai du 3 décembre 2026 et comptes proposés
+
+Essai réel avec `xquik/x-tweet-scraper` sur le plan gratuit :
+- **Recherche par mots-clés** (`Sénégal OR Dakar OR Lions OR galsen`, français, 50 j'aime au moins, depuis le 1er décembre, tri « Top ») : 100 tweets, 0,015 $ facturés pour les tweets plus 0,0007 $ d'usage de la plateforme. Tous en français, mais dominés par des comptes de foot étrangers (France, Maroc, RDC) et des échanges d'insultes après les CAF Awards. **Bruit confirmé** : la recherche par mots-clés reste secondaire, avec un seuil d'engagement plus haut et le filtre de charte.
+- **Comptes suivis** : 34 comptes candidats testés, à 2 tweets chacun (43 tweets, moins de 0,01 $). 14 sont actifs et confirmés :
+
+| Compte | Abonnés | Type |
+| --- | --- | --- |
+| `@Fsfofficielle` | 686 000 | Fédération de football |
+| `@seneweb` | 583 000 | Média |
+| `@JoueursSN` | 397 000 | Football (joueurs sénégalais) |
+| `@senego` | 384 000 | Média people et société |
+| `@dakaractu` | 358 000 | Média |
+| `@Senenews` | 192 000 | Média |
+| `@taggatsn` | 140 000 | Média sport et société |
+| `@Galsenfootsn` | 110 000 | Football |
+| `@wiwsport` | 107 000 | Sport |
+| `@Pressafrik` | 76 000 | Média |
+| `@APS_Senegal` | 71 000 | Agence de presse publique |
+| `@BrutAfrique` | 35 000 | Média vidéo africain |
+| `@ActuFSn` | 18 000 | Football |
+| `@EquipeNsenegal` | 6 000 | Équipe nationale (peu active) |
+
+Écartés : comptes inactifs depuis des mois ou des années (`@senepeople`, `@xibaaru`, `@Rts1senegal`, `@dakarmatin`, `@dakarbuzz`, `@lesoleilSN`, `@kewoulo`), homonyme douteux (`@SenePlus`, 11 abonnés), et une vingtaine de pseudos devinés qui n'existent pas ou ne publient rien (RTS, 2STV, Leral, Le Quotidien, CNG de lutte, Youssou Ndour…).
+
+**Manques** : la culture, la musique, l'humour et la lutte sont presque absents de la liste, alors que ce sont les cœurs de Kebetube. Sur X, ces milieux passent surtout par des comptes personnels. Pistes :
+1. retrouver sur X les créateurs TikTok déjà validés ;
+2. ajouter des comptes personnels très engagés repérés dans l'essai, après relecture de leur fil par le propriétaire. Ce sont des particuliers : leurs pseudos restent dans la configuration du workflow, pas dans ce dépôt ;
+3. faire évoluer la liste chaque semaine avec les auteurs sénégalais les plus repris dans la recherche par mots-clés, comme pour les chaînes YouTube découvertes.
+
+Les médias d'actualité (Seneweb, Dakaractu, PressAfrik, APS) parlent surtout de politique : leur apport dépend de la [charte « actualité neutre »](./proposition-charte-actualite.md).
 - Faut-il garder le lien du tweet le plus repris pour l'afficher comme source d'une tendance ? Non pour la V1.
