@@ -37,7 +37,7 @@ Après chaque collecte (11 h 20 et 18 h 20, heure de Dakar), un script du serveu
 
 Rédacteurs, dans l'ordre :
 1. **Ollama** sur le VPS (`qwen3.5:4b`, 30 à 60 s par sujet, gratuit, rien ne sort du VPS). Il prend le verrou commun aux tâches Ollama et attend au plus 10 minutes ;
-2. **OpenRouter**, seulement si une clé `OPENROUTER_API_KEY` est configurée dans l'environnement privé du script : modèles gratuits (`OPENROUTER_MODELS`, par défaut Gemma 4 31B puis Nemotron 3 Ultra). Le 3 décembre 2026, aucun modèle DeepSeek n'était gratuit ; DeepSeek V4.1 Flash coûte environ 0,01 centime par tendance, à ajouter à la liste si le propriétaire l'accepte.
+2. **OpenRouter**, seulement si une clé `OPENROUTER_API_KEY` est configurée dans l'environnement privé du script : modèles **gratuits uniquement** (`OPENROUTER_MODELS`, par défaut Gemma 4 31B puis Nemotron 3 Ultra). Le script ignore tout identifiant qui ne finit pas par `:free` et demande à OpenRouter un prix maximal de zéro. Le 3 décembre 2026, aucun modèle DeepSeek n'était gratuit ; le propriétaire a refusé DeepSeek V4.1 Flash payant (environ 0,01 centime par tendance) pour l'instant.
 
 Un brouillon refusé par l'app pour un nom ou un chiffre inventé est réécrit une fois par le même rédacteur, puis passe au suivant. Si tous les rédacteurs jugent le sujet hors charte, il est marqué `ignored`.
 
@@ -102,5 +102,6 @@ Qualité d'Ollama : correcte avec la consigne stricte (étapes, exemple, faits t
 
 ## Pas encore fait
 
-- Clé OpenRouter dédiée à Kebetube, à créer par le propriétaire.
+- Rédaction sans modèle, en alternative ou en secours : gabarit rempli à partir des titres (mots du sujet, nombre de sources, catégorie), éventuellement dans un workflow n8n. Moins lisible, mais sans risque d'invention.
+- Charte des sujets d'actualité (armée, justice) : à rediscuter, la V1 les exclut.
 - Mesurer après une semaine (KEBE-43) : tendances créées, retirées, refus par motif.

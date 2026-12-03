@@ -89,6 +89,15 @@ scripts/add-video.ts
 - **Aperçus WhatsApp légers** : images Open Graph générées à la volée, texte seul (sans dépendance réseau externe, < 150 Ko).
 - **Confidentialité sans compte** : aucun stockage d'IP en clair ; cookie technique haché côté serveur (`kt_did`) pour limiter les doublons et le spam.
 
+## Tendances automatiques et IA
+
+Un sujet repéré par au moins 5 sources peut devenir une tendance publiée sans curateur ([PRD](docs/prd-tendances-auto.md)). Le statut de chaque tendance (montante, au pic, retombée) est aussi calculé seul.
+
+- **L'app ne dépend d'aucun modèle.** Elle expose les sujets candidats (`GET /api/ingest/trends`) et reçoit des brouillons (`POST /api/ingest/trends`, clé `KEBETUBE_API_KEY`). N'importe quel client peut les écrire : script, workflow n8n, humain.
+- **L'app vérifie chaque brouillon** : format, charte, noms et chiffres présents dans les titres des sources, doublon avec une tendance existante, plafond de 3 par jour. Un modèle ne fait que proposer.
+- **Modèles gratuits uniquement.** Le déploiement de référence utilise un modèle local (Ollama, `qwen3.5:4b`) puis, en secours, des modèles **gratuits** d'OpenRouter (identifiants en `:free`). Aucun modèle payant n'est appelé ; en ajouter un est une décision du mainteneur, avec un plafond de dépense.
+- **Sans IA**, la fonction reste utilisable : les tendances s'écrivent dans le back-office, et le statut automatique fonctionne sans modèle. Une rédaction sans modèle (gabarits à partir des titres) est envisagée.
+
 ## Contribuer (Open-Source)
 
 Les contributions externes (code, UI mobile, recherche wolof, tests, signalements de bugs) sont les bienvenues ! Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour installer le projet, comprendre les règles d'architecture et soumettre une Pull Request.
