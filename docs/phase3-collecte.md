@@ -41,13 +41,15 @@ Quand une vidéo collectée est **créée**, l'app lui suggère une tendance act
 
 ## Publication automatique (3 décembre 2026)
 
+La collecte TikTok (`kebetube-collecte-tiktok`) envoie `"autoPublish": true` pour toutes ses vidéos : le serveur seul décide, selon le créateur (voir plus bas).
+
 La collecte ajoute `"autoPublish": true` au corps envoyé quand la vidéo (`isAutoPublishable`, réglages `autoPublish` de `sources.json`) :
 - est confirmée par au moins une autre source (`minConfirmations` : 1), ou classée dans le top 20 des tendances YouTube Sénégal (`maxTrendingRank`) ;
 - a moins de 7 jours (`maxAgeDays`) ;
 - n'est pas en langue étrangère (déjà écartée par les tendances ; les chaînes suivies sont sénégalaises).
 
 Ce n'est qu'une demande. Le serveur publie seulement :
-- une vidéo **YouTube** (jamais TikTok) ;
+- une vidéo **YouTube**, ou une vidéo **TikTok** d'un créateur déjà validé : un curateur a publié à la main au moins une de ses vidéos (une publication automatique ne compte pas). Le créateur est identifié par le pseudo du lien (`tiktok.com/@pseudo/video/…`), comparé au `creator_url` des vidéos publiées à la main. L'oEmbed TikTok ne nomme plus l'auteur (il ne renvoie que l'iframe, vérifié le 3 décembre 2026) et TikTok ouvre une vidéo quel que soit le pseudo écrit dans l'URL : ce pseudo n'est donc fiable que parce que cette route exige la clé API et que la collecte recopie le lien lu par Apify. Une proposition du public n'est jamais publiée ainsi (décidé le 3 décembre 2026) ;
 - nouvelle ou encore `pending` : une vidéo rejetée ou masquée par un curateur le reste ;
 - dans la limite de **6 par jour** (jour UTC, donc celui de Dakar), pour les deux collectes réunies. Au-delà, elle arrive en `pending`.
 
