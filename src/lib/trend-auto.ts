@@ -108,6 +108,20 @@ export function draftCharterLevel(d: Pick<TrendDraft, 'title' | 'summary' | 'con
   return levels.includes('sensible') ? 'sensible' : 'libre';
 }
 
+/**
+ * Candidates for a run, tagged sensitive or not, forbidden ones dropped. The best "libre" subject
+ * comes first: news (sensitive, many sources) must not take every slot from music or humour.
+ */
+export function orderCandidates<T extends { titles: string[] }>(topics: T[], limit = 5): (T & { sensitive: boolean })[] {
+  const tagged = topics
+    .map((t) => ({ t, level: draftCharterLevel({ title: '', summary: '', context: [] }, t.titles) }))
+    .filter((x) => x.level !== 'interdit')
+    .map((x) => ({ ...x.t, sensitive: x.level === 'sensible' }));
+  const firstFree = tagged.find((t) => !t.sensitive);
+  const ordered = firstFree ? [firstFree, ...tagged.filter((t) => t !== firstFree)] : tagged;
+  return ordered.slice(0, limit);
+}
+
 /** Words of the draft that judge instead of describing (refused in a sensitive draft). */
 export function judgingWords(d: Pick<TrendDraft, 'title' | 'summary' | 'context'>): string[] {
   return [...new Set(normalizeText(draftText(d)).split(' ').filter((w) => JUDGING.has(w)))];

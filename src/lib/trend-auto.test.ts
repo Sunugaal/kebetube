@@ -4,6 +4,7 @@ import type { Trend } from '@/types';
 import {
   draftCharterLevel,
   judgingWords,
+  orderCandidates,
   listedTrends,
   matchTrendForTopic,
   parseTrendDraft,
@@ -93,6 +94,16 @@ describe('charte V2', () => {
     expect(draftCharterLevel({ ...draft, title: 'Fuite de documents militaires' }, t)).toBe('sensible');
     expect(draftCharterLevel(draft, ['Un homme poignardé à Pikine'])).toBe('interdit');
     expect(draftCharterLevel(draft, titles)).toBe('libre');
+  });
+  it('réserve la première place à un sujet libre et écarte l’interdit', () => {
+    const news = { id: 1, titles: ['Le ministre répond à l’opposition'] };
+    const army = { id: 2, titles: ['L’armée ouvre une enquête'] };
+    const crime = { id: 3, titles: ['Un homme poignardé à Pikine'] };
+    const music = { id: 4, titles: ['Wally Seck au Grand Théâtre'] };
+    const ordered = orderCandidates([news, army, crime, music]);
+    expect(ordered.map((t) => t.id)).toEqual([4, 1, 2]);
+    expect(ordered.map((t) => t.sensitive)).toEqual([false, true, true]);
+    expect(orderCandidates([news]).map((t) => t.id)).toEqual([1]);
   });
   it('repère les mots qui jugent', () => {
     expect(judgingWords({ ...draft, summary: 'Une fuite honteuse : l’armée humiliée selon plusieurs médias.' })).toEqual(['honteuse', 'humiliee']);

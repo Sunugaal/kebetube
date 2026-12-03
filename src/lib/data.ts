@@ -20,6 +20,7 @@ import {
   CANDIDATE_HOURS,
   TREND_MIN_SOURCES,
   draftCharterLevel,
+  orderCandidates,
   judgingWords,
   SENSITIVE_DRAFT_DAILY_CAP,
   listedTrends,
@@ -807,17 +808,17 @@ export async function refreshTrendStatuses(now = Date.now()): Promise<number> {
 }
 
 /** Subjects confirmed by enough sources, recent, still new: the ones a model may turn into a trend. */
-export async function getTrendCandidates(): Promise<ConfirmedTopic[]> {
+export async function getTrendCandidates(): Promise<(ConfirmedTopic & { sensitive: boolean })[]> {
   if (!isDatabaseConfigured()) return [];
   await ensureSchema();
   const { rows } = await getPool().query<TopicRow>(
     `SELECT * FROM confirmed_topics
      WHERE status = 'new' AND jsonb_array_length(sources) >= $1 AND last_seen_at > NOW() - make_interval(hours => $2)
-     ORDER BY jsonb_array_length(sources) DESC, last_seen_at DESC LIMIT 5`,
+     ORDER BY jsonb_array_length(sources) DESC, last_seen_at DESC LIMIT 20`,
     [TREND_MIN_SOURCES, CANDIDATE_HOURS],
   );
   const trends = await getTrends({ all: true });
-  return rows.map(mapTopic).filter((t) => !matchTrendForTopic(t, trends));
+  return orderCandidates(rows.map(mapTopic).filter((t) => !matchTrendForTopic(t, trends)));
 }
 
 export class TrendDraftError extends Error {
@@ -875,10 +876,11 @@ export async function createAutoTrend(
       await client.query('COMMIT');
       return { slug: existing, created: false, linked: 0, sensitive };
     }
+    // Two separate caps: published trends (3) and sensitive drafts for a curator (2).
     const { rows: countRows } = await client.query<{ n: string }>(
-      `SELECT COUNT(*) AS n FROM trends WHERE auto_generated_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
+      `SELECT COUNT(*) AS n FROM trends WHERE NOT sensitive AND auto_generated_at >= date_trunc('day', NOW() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`,
     );
-    if (Number(countRows[0]?.n ?? 0) >= AUTO_TREND_DAILY_CAP) {
+    if (!sensitive && Number(countRows[0]?.n ?? 0) >= AUTO_TREND_DAILY_CAP) {
       throw new TrendDraftError(`Plafond de ${AUTO_TREND_DAILY_CAP} tendances automatiques par jour atteint.`, 429);
     }
     if (sensitive) {
