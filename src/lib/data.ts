@@ -29,6 +29,7 @@ import {
   trendSlug,
   trendStatusFor,
   ungroundedFacts,
+  ungroundedRoles,
   type TrendDraft,
 } from '@/lib/trend-auto';
 import type {
@@ -861,7 +862,8 @@ export async function createAutoTrend(
       await client.query('COMMIT');
       throw new TrendDraftError('Sujet hors charte : ignoré.', 422);
     }
-    const unknown = ungroundedFacts(draft, topic.titles);
+    // Names and figures, then who holds which office ("le président Ousmane Sonko").
+    const unknown = [...ungroundedFacts(draft, topic.titles), ...ungroundedRoles(draft, topic.titles).map((r) => `${r} (fonction)`)];
     if (unknown.length > 0) throw new TrendDraftError(`Absent des sources : ${unknown.join(', ')}`, 422);
     const sensitive = level === 'sensible';
     const judging = sensitive ? judgingWords(draft) : [];

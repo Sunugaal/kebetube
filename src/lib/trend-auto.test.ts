@@ -10,7 +10,9 @@ import {
   parseTrendDraft,
   trendSlug,
   trendStatusFor,
+  namedRoles,
   ungroundedFacts,
+  ungroundedRoles,
 } from './trend-auto';
 
 const trends = trendsData as Trend[];
@@ -85,6 +87,44 @@ describe('ungroundedFacts', () => {
   it('signale un lieu, un score ou un nom inventés', () => {
     const invented = { ...draft, context: ['La cérémonie avait lieu à Lagos.', 'Le Sénégal a gagné 2-1 grâce à Ismaila Sarr.'] };
     expect(ungroundedFacts(invented, titles)).toEqual(['Lagos', '2-1', 'Ismaila', 'Sarr']);
+  });
+});
+
+describe('ungroundedRoles', () => {
+  // Titres réels du 4 décembre 2026 (sujets 29 et 40).
+  const sonko = [
+    'Présidentielle 2029 : Ousmane Sonko lance un défi au président Bassirou Diomaye Faye',
+    'Ousmane Sonko accuse Bassirou Diomaye Faye de violer la Constitution',
+    'New York Times : Le président de l’Assemblée nationale, Ousmane Sonko, vide son sac',
+    'Drame de Bargny : le Premier ministre Al Aminou Lô attendu auprès des familles',
+    'CAF Awards : Le vote sans aucune logique du sélectionneur national, Patrick Vieira',
+  ];
+  const d = (summary: string) => ({ title: 'Ousmane Sonko accuse Bassirou Diomaye Faye', summary, context: [] });
+
+  it('lit la fonction, son complément et le nom, avant ou après', () => {
+    expect(namedRoles('Le président de l’Assemblée nationale, Ousmane Sonko, vide son sac')).toEqual([
+      { role: 'president de l assemblee nationale', name: ['ousmane', 'sonko'], label: 'président de l Assemblée nationale Ousmane Sonko' },
+    ]);
+    expect(namedRoles('Ousmane Sonko, ancien ministre, répond.')).toEqual([
+      { role: 'ancien ministre', name: ['ousmane', 'sonko'], label: 'Ousmane Sonko ancien ministre' },
+    ]);
+    expect(namedRoles('Le président a « exagéré le déficit ».')).toEqual([]);
+  });
+  it('refuse « le président Ousmane Sonko » quand les sources disent président de l’Assemblée', () => {
+    expect(ungroundedRoles(d('Le président Ousmane Sonko dénonce une violation constitutionnelle.'), sonko)).toEqual([
+      'président Ousmane Sonko',
+    ]);
+  });
+  it('refuse « ministre » pour un Premier ministre', () => {
+    expect(ungroundedRoles(d('Selon la presse, le ministre Al Aminou Lô est attendu à Bargny.'), sonko)).toEqual(['ministre Al Aminou Lô']);
+  });
+  it('accepte une fonction tirée des sources, même avec un nom abrégé', () => {
+    const ok = d('Selon plusieurs médias, Ousmane Sonko accuse le président Bassirou Diomaye Faye de violer la Constitution.');
+    expect(ungroundedRoles(ok, sonko)).toEqual([]);
+    expect(ungroundedRoles(d('Le président Faye est mis en cause par Ousmane Sonko, selon la presse.'), sonko)).toEqual([]);
+    expect(ungroundedRoles(d('Ousmane Sonko, président de l’Assemblée nationale, accuse le chef de l’État.'), sonko)).toEqual([]);
+    expect(ungroundedRoles(d('Le Premier ministre Al Aminou Lô est attendu, selon plusieurs médias.'), sonko)).toEqual([]);
+    expect(ungroundedRoles(d('Le sélectionneur Patrick Vieira est critiqué pour son vote aux CAF Awards.'), sonko)).toEqual([]);
   });
 });
 

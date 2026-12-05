@@ -151,6 +151,105 @@ export function ungroundedFacts(d: Pick<TrendDraft, 'title' | 'summary' | 'conte
   });
 }
 
+// Roles checked next to a name. "Premier", "ancien"… are part of the role: "ministre" is not "Premier ministre".
+const ROLES = new Set([
+  'president', 'presidente', 'ministre', 'depute', 'deputee', 'maire', 'procureur', 'procureure', 'juge',
+  'general', 'ambassadeur', 'ambassadrice', 'gouverneur', 'gouverneure', 'prefet', 'prefete', 'khalife',
+  'imam', 'selectionneur', 'entraineur', 'capitaine', 'directeur', 'directrice', 'porte-parole',
+]);
+const ROLE_PREFIXES = new Set(['premier', 'premiere', 'vice', 'ex', 'ancien', 'ancienne', 'futur', 'future']);
+const PARTICLES = new Set(['de', 'du', 'des', 'd', 'la', 'le', 'les', 'l', 'et', 'au', 'aux']);
+
+interface Token {
+  raw: string;
+  word: string;
+  cap: boolean;
+  /** Punctuation right after the token: it ends a name or a role. */
+  pause: boolean;
+  comma: boolean;
+}
+
+function tokenize(text: string): Token[] {
+  return text
+    .replace(/[’'`]/g, ' ')
+    .split(/\s+/)
+    .map((raw) => {
+      const core = raw.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+      return { raw: core, word: normalizeText(core).replace(/ /g, '-'), cap: /^\p{Lu}/u.test(core), pause: /[,;:.!?»)]$/.test(raw), comma: /,$/.test(raw) };
+    })
+    .filter((t) => t.word);
+}
+
+const isName = (t: Token | undefined) => !!t && t.cap && !ROLES.has(t.word) && !ROLE_PREFIXES.has(t.word) && !PARTICLES.has(t.word);
+
+/**
+ * Roles given to a named person: "le Premier ministre Al Aminou Lô", "Ousmane Sonko, président de
+ * l'Assemblée nationale". The role keeps its prefix ("Premier", "ancien") and its "de …" complement,
+ * but not a lone adjective ("sélectionneur national").
+ */
+export function namedRoles(text: string): { role: string; name: string[]; label: string }[] {
+  const t = tokenize(text);
+  const found: { role: string; name: string[]; label: string }[] = [];
+  t.forEach((tok, i) => {
+    if (!ROLES.has(tok.word)) return;
+    let start = i;
+    while (start > 0 && ROLE_PREFIXES.has(t[start - 1].word)) start -= 1;
+    const role = t.slice(start, i + 1).map((x) => x.word);
+    let j = i + 1;
+    // A lone adjective ("national", "général") is skipped, on both sides of the comparison.
+    if (t[j] && !t[j].cap && !PARTICLES.has(t[j].word) && !tok.pause) j += 1;
+    // "de l'Assemblée nationale", "des Forces armées", "de la Santé et de l'Action sociale".
+    if (t[j] && ['de', 'du', 'des', 'd'].includes(t[j].word) && !t[j - 1].pause) {
+      let afterParticle = false;
+      let lower = 0;
+      while (t[j]) {
+        const w = t[j];
+        if (PARTICLES.has(w.word)) afterParticle = true;
+        else if (w.cap && afterParticle) afterParticle = false;
+        else if (!w.cap && lower < 1 && !afterParticle) lower += 1;
+        else break;
+        role.push(w.word);
+        j += 1;
+        if (w.pause) break;
+      }
+    }
+    const label = (names: Token[]) => [...t.slice(start, j), ...names].map((x) => x.raw).join(' ');
+    // Name after the role.
+    const after: Token[] = [];
+    while (isName(t[j + after.length])) {
+      after.push(t[j + after.length]);
+      if (after[after.length - 1].pause) break;
+    }
+    if (after.length > 0) found.push({ role: role.join(' '), name: after.map((x) => x.word), label: label(after) });
+    // Name before the role, separated by a comma: "Ousmane Sonko, président de …".
+    const before: Token[] = [];
+    if (start > 0 && t[start - 1].comma) {
+      let k = start - 1;
+      while (k >= 0 && isName(t[k]) && (k === start - 1 || !t[k].pause)) before.unshift(t[k--]);
+    }
+    if (before.length > 0 && after.length === 0) {
+      found.push({ role: role.join(' '), name: before.map((x) => x.word), label: [...before, ...t.slice(start, j)].map((x) => x.raw).join(' ') });
+    }
+  });
+  return found;
+}
+
+/**
+ * Roles of the draft ("le président Ousmane Sonko") that no source title gives to that person:
+ * the fact check finds the name and the word "président" separately, not who holds which office.
+ */
+export function ungroundedRoles(d: Pick<TrendDraft, 'title' | 'summary' | 'context'>, titles: string[]): string[] {
+  const sourced = titles.flatMap((title) => namedRoles(title));
+  const missing = new Set<string>();
+  for (const sentence of [d.title, d.summary, ...d.context]) {
+    for (const r of namedRoles(sentence)) {
+      const ok = sourced.some((s) => s.role === r.role && s.name.some((n) => r.name.includes(n)));
+      if (!ok) missing.add(r.label);
+    }
+  }
+  return [...missing];
+}
+
 /** The trend a subject (its words and first titles) belongs to, faded ones included; null when unsure. */
 export function matchTrendForTopic(
   topic: { words: string[]; titles: string[] },
