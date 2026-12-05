@@ -26,6 +26,9 @@ function getS3Client() {
       endpoint: cfg.endpoint,
       region: cfg.region,
       forcePathStyle: true,
+      // SDK >= 3.729 adds CRC32 checksums to every request by default; Garage before v2 rejects them.
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
       credentials: {
         accessKeyId: cfg.accessKeyId,
         secretAccessKey: cfg.secretAccessKey,
