@@ -77,7 +77,7 @@ describe('sujets', () => {
     expect(charterLevel('L’arrivée de SONKO à la cérémonie')).toBe('sensible');
     expect(isExcluded('L’arrivée de SONKO à la cérémonie')).toBe(false);
     expect(isSensitive('Fuite de documents militaires : l’armée réagit')).toBe(true);
-    expect(isSensitive('Magal de Touba 2026')).toBe(true);
+    expect(charterLevel('Magal de Touba 2026')).toBe('libre');
     expect(charterLevel('Massacre de Thiaroye : 82 ans après')).toBe('libre');
     expect(charterLevel('Wally Seck au Grand Théâtre')).toBe('libre');
   });

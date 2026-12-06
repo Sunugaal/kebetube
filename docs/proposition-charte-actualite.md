@@ -14,8 +14,8 @@ Kebetube raconte **ce qui fait parler**, pas qui a raison. On distingue désorma
 
 | Niveau | Exemples | Ce que fait Kebetube |
 | --- | --- | --- |
-| **Libre** | Musique, danse, cinéma, humour, expressions, gastronomie, diaspora, football, lutte, séries, événements culturels | Publication automatique possible (règles actuelles) |
-| **Sensible** | Politique, institutions, justice, armée et sécurité, économie publique (budget, FMI), migration, accidents et drames collectifs, événements religieux | La collecte les garde. L'IA rédige un brouillon, mais **un curateur valide** avant toute publication |
+| **Libre** | Musique, danse, cinéma, humour, expressions, gastronomie, diaspora, football, lutte, séries, événements culturels, événements religieux (depuis le 6 décembre 2026) | Publication automatique possible (règles actuelles) |
+| **Sensible** | Politique, institutions, justice, armée et sécurité, économie publique (budget, FMI), migration, accidents et drames collectifs | La collecte les garde. L'IA rédige un brouillon, mais **un curateur valide** avant toute publication |
 | **Interdit** | Contenus intimes ou humiliants, vie privée de particuliers, victimes ou mineurs identifiés, appels à la haine (ethnie, confrérie, religion), rumeur sans source fiable | Jamais publié, même par un curateur |
 
 Un sujet sensible n'est donc plus jeté, mais il n'est jamais publié sans un humain. C'est l'esprit d'origine de Kebetube (« personne ne publie directement ») appliqué là où le risque est réel.
@@ -51,7 +51,7 @@ Les sujets écartés depuis le lancement (comme la fuite de documents) peuvent �
 | Requalification en « entreprise de presse en ligne » (Code de la presse de 2017, révision annoncée) | Déjà signalé dans le PRD : **avis d'un juriste sénégalais avant l'ouverture publique**, plus nécessaire encore avec l'actualité |
 | Perception partisane | Les deux camps, aucun commentaire, même traitement pour tous les bords |
 | Charge des curateurs | 2 brouillons sensibles par jour au plus ; le reste suit le circuit automatique |
-| Sujets religieux | Déjà en « validation renforcée » en V1 : rangés dans « sensible » |
+| Sujets religieux | Rangés dans « sensible » le 3 décembre, passés en « libre » le 6 décembre 2026 par le propriétaire (« on changera si besoin »). Les appels à la haine (confrérie, religion) restent interdits |
 
 ## Alternative écartée
 
@@ -64,4 +64,5 @@ Publier automatiquement l'actualité, avec les seules règles d'écriture. C'est
 | Trois niveaux (libre, sensible, interdit) | Oui |
 | Validation humaine pour le sensible | Oui |
 | Fuite de documents militaires comme premier essai | Oui |
+| Religion (6 décembre 2026) | Libre : publication automatique possible, révisable |
 | Juriste | Tâche Plane KEBE-22 complétée : faire valider la charte V2 avant l'ouverture publique |
