@@ -23,8 +23,8 @@ const STOPWORDS = new Set(
  * Editorial charter V2 "neutral news" (docs/proposition-charte-actualite.md, adopted 2026-12-03).
  * Forbidden: never published, the subject is dropped (crime on private people, intimate content,
  * outing, drugs, press reviews). Sensitive: kept, but a curator validates before anything is
- * published (politics, institutions, justice, army, public economy, migration, collective dramas,
- * religion). Everything else is free.
+ * published (politics, institutions, justice, army, public economy, migration, collective dramas).
+ * Everything else is free, religious events included (owner decision, 2026-12-06).
  */
 const FORBIDDEN = new Set(
   ('meurtre meurtrier assassinat assassine viol violee poignarde tue tuee cadavre suicide sextape ' +
@@ -39,7 +39,7 @@ const SENSITIVE = new Set(
     'mort morte meurt deces drame drames accident accidents victime victimes blesse blesses incendie ' +
     'scandale rumeur rumeurs dementi').split(' '),
 );
-
+/** Religious events: category "religion" (not a charter level). */
 const RELIGION = new Set('gamou magal ziarra tabaski korite tamkharit ramadan serigne khalif mosquee touba tivaouane'.split(' '));
 
 /** Lower case, no accents, words only. */
@@ -60,11 +60,11 @@ export function keywords(text) {
   return [...new Set(words)];
 }
 
-/** "interdit", "sensible" or "libre" (charter V2). Religious events count as sensitive. */
+/** "interdit", "sensible" or "libre" (charter V2). Religious events are free since 2026-12-06. */
 export function charterLevel(text) {
   const words = normalizeText(text).split(' ');
   if (words.some((w) => FORBIDDEN.has(w))) return 'interdit';
-  if (words.some((w) => SENSITIVE.has(w) || RELIGION.has(w))) return 'sensible';
+  if (words.some((w) => SENSITIVE.has(w))) return 'sensible';
   return 'libre';
 }
 
