@@ -1,0 +1,209 @@
+{
+  "id": "kebetube-collecte-x",
+  "name": "Kebetube — Collecte X (Apify)",
+  "nodes": [
+    {
+      "id": "horaire",
+      "name": "10 h 45 et 17 h 45 (Dakar)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "45 10,17 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "budget",
+      "name": "Budget Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "https://api.apify.com/v2/users/me/limits",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "prep",
+      "name": "Préparer requête X",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// 2026-12-03, Claude Code, Kebetube PRD X (docs/prd-collecte-x.md) : budget Apify partagé avec TikTok.\n// Au-delà de 4,50 $ consommés ce mois-ci, aucun passage (le plan gratuit donne 5 $).\nconst limits = $input.first().json.data || {};\nconst used = Number((limits.current || {}).monthlyUsageUsd);\nif (!Number.isFinite(used)) throw new Error('Budget Apify illisible : passage annulé');\nif (used >= 4.5) return [];\n// 14 comptes publics validés le 3 décembre 2026, plus 4 comptes personnels acceptés par le propriétaire (retirés de cet export public : à rajouter dans n8n).\nconst handles = [\"Fsfofficielle\", \"seneweb\", \"JoueursSN\", \"senego\", \"dakaractu\", \"Senenews\", \"taggatsn\", \"Galsenfootsn\", \"wiwsport\", \"Pressafrik\", \"APS_Senegal\", \"BrutAfrique\", \"ActuFSn\", \"EquipeNsenegal\"];\nreturn [{ json: { twitterHandles: handles, maxItemsPerTarget: 5, maxItems: 100, queryType: 'Latest', usedUsd: used } }];\n"
+      }
+    },
+    {
+      "id": "apify",
+      "name": "Apify X (xquik)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/xquik~x-tweet-scraper/run-sync-get-dataset-items?maxTotalChargeUsd=0.05&timeout=240",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ twitterHandles: $json.twitterHandles, maxItemsPerTarget: $json.maxItemsPerTarget, maxItems: $json.maxItems, queryType: $json.queryType }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      }
+    },
+    {
+      "id": "forme",
+      "name": "Mettre en signaux",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Tweets -> signaux pour POST /api/ingest/signals (l'app nettoie, filtre la charte et les vieux posts).\nconst signals = [];\nfor (const item of $input.all()) {\n  const t = item.json || {};\n  if (!t.author || !t.url || typeof t.text !== 'string' || t.isRetweet || t.isReply) continue;\n  const date = new Date(t.createdAt);\n  if (Number.isNaN(date.getTime())) continue;\n  signals.push({\n    source: 'x',\n    author: String(t.author.username || ''),\n    title: t.text,\n    url: String(t.url).replace('://twitter.com/', '://x.com/'),\n    publishedAt: date.toISOString(),\n    engagement: Number(t.likeCount || 0) + Number(t.retweetCount || 0) + Number(t.replyCount || 0) + Number(t.quoteCount || 0),\n  });\n}\nif (signals.length === 0) return [];\nreturn [{ json: { signals: signals.slice(0, 200) } }];\n"
+      }
+    },
+    {
+      "id": "envoi",
+      "name": "Envoyer à Kebetube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://kebetube.dakhine.tech/api/ingest/signals",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{KEBETUBE_API_KEY}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "10 h 45 et 17 h 45 (Dakar)": {
+      "main": [
+        [
+          {
+            "node": "Budget Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget Apify": {
+      "main": [
+        [
+          {
+            "node": "Préparer requête X",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer requête X": {
+      "main": [
+        [
+          {
+            "node": "Apify X (xquik)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify X (xquik)": {
+      "main": [
+        [
+          {
+            "node": "Mettre en signaux",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mettre en signaux": {
+      "main": [
+        [
+          {
+            "node": "Envoyer à Kebetube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Dakar",
+    "errorWorkflow": "dakhine-error-alert",
+    "availableInMCP": true
+  }
+}

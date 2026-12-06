@@ -1,6 +1,6 @@
 # PRD : collecte X (Twitter) et entrées branchables
 
-Rédigé le 3 décembre 2026 à la demande du propriétaire. Complète la [collecte](./phase3-collecte.md) et les [tendances automatiques](./prd-tendances-auto.md). Statut : **proposition, rien n'est construit**.
+Rédigé le 3 décembre 2026 à la demande du propriétaire. Complète la [collecte](./phase3-collecte.md) et les [tendances automatiques](./prd-tendances-auto.md). Statut : **en production depuis le 3 décembre 2026** (workflow `kebetube-collecte-x`). Mis à jour le 6 décembre 2026.
 
 ## Problème
 
@@ -75,7 +75,7 @@ X est bruyant (comptes coordonnés, hashtags poussés). Règle proposée :
 | Total | 3 à 6 $ : **juste**, d'où les règles suivantes | |
 
 Règles de coût :
-1. **Budget partagé** : chaque workflow Apify lit la consommation du mois (`GET /v2/users/me/limits`) et ne lance rien au-delà de 4,50 $. Il reste ainsi une marge pour les essais.
+1. **Budget partagé** : chaque workflow Apify lit la consommation du mois (`GET /v2/users/me/limits`) avant de lancer l'acteur. X s'arrête à 4,50 $ ; TikTok, depuis le 6 décembre 2026, à 60 % de la limite (3 $), pour laisser à X de quoi finir le mois. Le 6 décembre, 0,34 $ étaient consommés.
 2. **Priorité** : si le budget se resserre, X passe à un seul passage par jour avant que TikTok soit réduit. TikTok apporte des vidéos (le contenu du site), X seulement des signaux.
 3. **Mesure** : le résumé de 20 h affiche la consommation Apify du mois. KEBE-43 tranche au bout d'une semaine de mesures réelles.
 4. **Passage au payant** : si les deux sources prouvent leur intérêt, le plan Starter d'Apify suffit (à vérifier au moment voulu). Il suffira de relever les plafonds, sans toucher à l'architecture.
@@ -88,8 +88,14 @@ Les tweets passent par la même charte que les autres sources. Le propriétaire 
 
 1. **Essai** (fait le 3 décembre 2026, voir plus bas) : un passage manuel par acteur candidat sur le plan gratuit (50 tweets). Mesurer le coût réel, la qualité (comptes sénégalais trouvés, tweets en français et en wolof) et les limites du plan gratuit.
 2. **App** (fait le 3 décembre 2026) : entrée `signals`, intégration dans `confirmedTopics` (règle des 3 comptes avec 20 réactions chacun, une seule source), nœud « Signaux externes » de la collecte (en panne : la collecte continue sans), tests.
-3. **Collecte** : la collecte n8n lit les signaux ; nouveau workflow `kebetube-collecte-x` ; garde-fou budget dans les deux workflows Apify ; export des workflows dans `integrations/n8n/`.
+3. **Collecte** (fait) : la collecte n8n lit les signaux (3 décembre) ; workflow `kebetube-collecte-x` en production (3 décembre) ; garde-fou budget dans les deux workflows Apify (X le 3 décembre, TikTok le 6) ; export des deux workflows dans `n8n/` le 6 décembre, sans les clés (`{{APIFY_TOKEN}}`, `{{KEBETUBE_API_KEY}}`) ni les 4 comptes personnels, à remettre à la main en cas de réimport.
 4. **Mesure** après une semaine (KEBE-43) : sujets confirmés grâce à X, tendances nées plus tôt, coût réel.
+
+## Premiers résultats (6 décembre 2026)
+
+- 4 passages réussis sur 5 depuis le 4 décembre ; l'échec du 5 décembre (10 h 45) était une coupure de l'app pendant un redéploiement.
+- Sur les 54 derniers sujets confirmés, 3 comptent X parmi leurs sources (Ibrahim Mbaye à Aston Villa, l'affaire Pape Thiaw et Sadio Mané, le Mondial U17).
+- TikTok n'appelle plus Apify depuis le 5 décembre : la file d'attente des curateurs est pleine (15 vidéos en attente, plafond du workflow). Le budget n'est pas en cause.
 
 ## Risques
 

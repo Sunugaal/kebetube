@@ -1,0 +1,278 @@
+{
+  "id": "kebetube-collecte-tiktok",
+  "name": "Kebetube — Collecte TikTok (Apify)",
+  "nodes": [
+    {
+      "id": "tt-horaire",
+      "name": "Chaque jour 12 h (Dakar)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 12 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tt-file",
+      "name": "File d’attente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "url": "https://kebetube.dakhine.tech/api/ingest/queue",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{KEBETUBE_API_KEY}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "tt-prep",
+      "name": "Préparer requête Apify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const q = $input.first().json || {};\nconst pending = Number(q.pending ?? 0);\nconst known = Array.isArray(q.known) ? q.known : [];\nconst MAX_PENDING = 15;\nconst MAX_PER_RUN = 3;\n\nif (pending >= MAX_PENDING) {\n  return [];\n}\n\nconst slots = Math.min(MAX_PER_RUN, MAX_PENDING - pending);\nconst profiles = [\n  'gaindeyi',\n  'pulsesenegal',\n  'papesidyfall89',\n  'page_sn221',\n  'fsfofficielle',\n  'yelaoff',\n  'malawpikine',\n  'mamy_shu',\n  'senegal_challenge',\n  'rts_senegal',\n  'senegal7tv',\n  'i24senegal_prod',\n  'biradomusenegal',\n  'senegaltv01',\n  'senegal_viral',\n];\n\nreturn [{\n  json: {\n    slots,\n    known,\n    apifyInput: {\n      profiles,\n      resultsPerPage: 2,\n      profileSorting: 'latest',\n      profileScrapeSections: ['videos'],\n      shouldDownloadVideos: false,\n      shouldDownloadCovers: false,\n      shouldDownloadAvatars: false,\n      shouldDownloadMusicCovers: false,\n      shouldDownloadSlideshowImages: false,\n      scrapeAdditionalAuthorMeta: false,\n    },\n  },\n}];\n"
+      }
+    },
+    {
+      "id": "tt-apify",
+      "name": "Apify TikTok Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/clockworks~tiktok-scraper/run-sync-get-dataset-items?maxTotalChargeUsd=0.50",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{APIFY_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.apifyInput) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "tt-filtre",
+      "name": "Filtrer et scorer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const ctx = $('Préparer requête Apify').first().json;\nconst known = new Set(Array.isArray(ctx.known) ? ctx.known : []);\nconst slots = Number(ctx.slots ?? 3);\nconst cutoff = Date.now() - 48 * 3600 * 1000;\n\nconst HANDLE_CAT = {\n  gaindeyi: 'sport',\n  fsfofficielle: 'sport',\n  papesidyfall89: 'culture',\n  yelaoff: 'humour',\n  malawpikine: 'culture',\n  mamy_shu: 'culture',\n  senegal_challenge: 'culture',\n  page_sn221: 'societe',\n  pulsesenegal: 'societe',\n  rts_senegal: 'societe',\n  senegal7tv: 'societe',\n  i24senegal_prod: 'societe',\n  biradomusenegal: 'societe',\n  senegaltv01: 'societe',\n  senegal_viral: 'societe',\n};\n\nfunction inferCategory(handle, text) {\n  const t = text.toLowerCase();\n  if (/\\b(can|u17|mondial|match|foot|lions|lutte|arène|combat|balla|ada fass|sabar sportif|objectif)\\b/i.test(t)) return 'sport';\n  if (/\\b(humour|sketch|comédie|blague|drôle|mdr|rire)\\b/i.test(t)) return 'humour';\n  if (/\\b(clip|son|album|freestyle|rap|mbalax|chanson|concert|musique)\\b/i.test(t)) return 'musique';\n  if (/\\b(tabaski|korité|gamou|magal|ramadan|touba|tivaouane|prière|serigne)\\b/i.test(t)) return 'religion';\n  return HANDLE_CAT[handle] || 'societe';\n}\n\nfunction makeTitle(rawText, authorName) {\n  let cleaned = (rawText || '')\n    .replace(/https?:\\/\\/\\S+/gi, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  const withoutTags = cleaned.replace(/#[\\p{L}\\p{N}_]+/gu, ' ').replace(/[|\\-]+$/g, '').replace(/\\s+/g, ' ').trim();\n  let candidate = withoutTags.length >= 6 ? withoutTags : cleaned.replace(/#/g, '').replace(/\\s+/g, ' ').trim();\n  if (candidate.length < 3) {\n    candidate = `Vidéo TikTok de ${authorName}`;\n  }\n  if (candidate.length > 120) {\n    candidate = candidate.slice(0, 117).trimEnd() + '…';\n  }\n  return candidate;\n}\n\n// Miniature et nom affiché (2026-12-03, Claude Code, Kebetube PR #24) : mêmes règles que l'API\n// (src/lib/format.ts), sinon l'API répond 400 et la vidéo serait perdue. Champ omis si invalide.\nconst TIKTOK_IMAGE_HOST = /(^|\\.)(tiktokcdn|tiktokcdn-us|tiktokcdn-eu|ibyteimg|byteimg)\\.com$/;\n// 2026-12-04 : sans new URL() (absent du bac à sable n8n : l'exception était avalée et la miniature omise).\nfunction coverUrl(value) {\n  if (typeof value !== 'string' || value.length > 2048) return undefined;\n  const m = /^https:\\/\\/([a-z0-9.-]+)(?=[\\/?#]|$)/i.exec(value);\n  if (!m) return undefined;\n  return TIKTOK_IMAGE_HOST.test(m[1].toLowerCase()) ? value : undefined;\n}\nfunction displayName(value) {\n  if (typeof value !== 'string') return undefined;\n  const v = value.replace(/[\\u0000-\\u001f\\u007f​-‏‪-‮⁦-⁩]/g, ' ').replace(/\\s+/g, ' ').trim();\n  if (v.length < 1 || v.length > 80 || /https?:|www\\./i.test(v)) return undefined;\n  return v;\n}\n\nconst candidates = [];\nfor (const entry of $input.all()) {\n  const it = entry.json || {};\n  const id = String(it.id || '').trim();\n  const url = String(it.webVideoUrl || '').trim();\n  if (!id || !url) continue;\n  if (known.has(`tt-${id}`)) continue;\n  if (it.isPinned || it.isAd || it.isSponsored) continue;\n  const ts = it.createTimeISO ? Date.parse(it.createTimeISO) : 0;\n  if (!ts || ts < cutoff) continue;\n\n  const rawText = String(it.text || '');\n  if (/\\b(pack standard|fcfa ht|code promo|sponsorisé|publicité)\\b/i.test(rawText)) continue;\n\n  const handle = String((it.authorMeta && it.authorMeta.name) || '').toLowerCase();\n  const plays = Number(it.playCount || 0);\n  const likes = Number(it.diggCount || 0);\n  const shares = Number(it.shareCount || 0);\n  if (plays < 2000 && likes < 100) continue;\n\n  const score = plays + likes * 5 + shares * 10;\n  candidates.push({\n    score,\n    handle,\n    url,\n    title: makeTitle(rawText, handle || 'créateur'),\n    category: inferCategory(handle, rawText),\n    plays,\n    likes,\n    shares,\n    thumbnailUrl: coverUrl(it.videoMeta && it.videoMeta.coverUrl),\n    creatorName: displayName((it.authorMeta && (it.authorMeta.nickName || it.authorMeta.name)) || ''),\n  });\n}\n\ncandidates.sort((a, b) => b.score - a.score);\nconst seenHandles = new Set();\nconst selected = [];\nfor (const c of candidates) {\n  if (seenHandles.has(c.handle)) continue;\n  seenHandles.add(c.handle);\n  selected.push({\n    json: {\n      url: c.url,\n      category: c.category,\n      title: c.title,\n      moderationScore: Math.min(99, Math.max(50, Math.round(50 + Math.log10(Math.max(10, c.plays)) * 8))),\n      moderationReason: `Collecte auto TikTok (@${c.handle}) ; ${Math.round(c.plays / 1000)}k vues, ${c.likes} likes, ${c.shares} partages`,\n      ...(c.thumbnailUrl ? { thumbnailUrl: c.thumbnailUrl } : {}),\n      ...(c.creatorName ? { creatorName: c.creatorName } : {}),\n      // 2026-12-03, Claude Code, Kebetube PR #27 : demande seulement ; le serveur ne publie que si un\n      // curateur a déjà publié à la main une vidéo du même créateur (plafond commun 6/jour), sinon pending.\n      autoPublish: true,\n    },\n  });\n  if (selected.length >= slots) break;\n}\n\nreturn selected;\n"
+      }
+    },
+    {
+      "id": "tt-envoi",
+      "name": "Proposer à Kebetube",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://kebetube.dakhine.tech/api/ingest/video",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{KEBETUBE_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "5ae6598b-5a77-43fc-b0ac-1bb71558d2e7",
+      "name": "Budget Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        550,
+        200
+      ],
+      "parameters": {
+        "url": "https://api.apify.com/v2/users/me/limits",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{APIFY_TOKEN}}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "notes": "2026-12-06, Claude Code : conso du mois (plan gratuit 5 $).",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "a0885bdc-f308-4adb-901f-e53713c53a77",
+      "name": "Garde budget",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "jsCode": "// 2026-12-06, Claude Code : plan gratuit Apify (5 $/mois, partagé avec la collecte X).\n// TikTok s'arrête à 60 % de la limite mensuelle pour laisser le reste à X.\nconst prep = $('Préparer requête Apify').first().json;\nconst d = ($input.first().json || {}).data || {};\nconst used = Number((d.current || {}).monthlyUsageUsd ?? 0);\nconst max = Number((d.limits || {}).maxMonthlyUsageUsd ?? 5);\nif (used >= 0.6 * max) return [];\nreturn [{ json: prep }];\n"
+      }
+    }
+  ],
+  "connections": {
+    "Chaque jour 12 h (Dakar)": {
+      "main": [
+        [
+          {
+            "node": "File d’attente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File d’attente": {
+      "main": [
+        [
+          {
+            "node": "Préparer requête Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apify TikTok Scraper": {
+      "main": [
+        [
+          {
+            "node": "Filtrer et scorer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrer et scorer": {
+      "main": [
+        [
+          {
+            "node": "Proposer à Kebetube",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer requête Apify": {
+      "main": [
+        [
+          {
+            "node": "Budget Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Budget Apify": {
+      "main": [
+        [
+          {
+            "node": "Garde budget",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Garde budget": {
+      "main": [
+        [
+          {
+            "node": "Apify TikTok Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Africa/Dakar",
+    "errorWorkflow": "dakhine-error-alert",
+    "availableInMCP": true
+  }
+}
