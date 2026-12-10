@@ -136,6 +136,8 @@ n8n écrit dans la base via une route API de l'app protégée par clé, pas en d
 
 Une revue critique (Gemini, 30 novembre 2026) pointe le risque principal : **les gens restent dans WhatsApp**, souvent avec des forfaits WhatsApp ou TikTok illimités mais peu de data pour le web. On garde le produit, mais la distribution passe d'abord par WhatsApp, et on valide les hypothèses en 7 jours sans code avant la phase 2.
 
+Bilan au 10 décembre 2026 (phase 0 jamais lancée, exposition juridique en hausse) : [L'audit externe, 10 jours après](./revue-audit-j10.md).
+
 | Point soulevé | Verdict | Ce que ça change |
 | --- | --- | --- |
 | Les gens ne quittent pas WhatsApp pour un lien web | Retenu, risque n°1 | Carte image téléchargeable par tendance, prête pour les statuts WhatsApp (l'image d'aperçu existe déjà) ; pages très légères ; test en phase 0 |
